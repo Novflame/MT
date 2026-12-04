@@ -7,12 +7,56 @@ import * as schema from "@/db/centeral-schema";
 import { createAuthMiddleware, APIError } from "better-auth/api";
 
 const localAuthPort = process.env.PORT || "3000";
-const trustedOrigins = [
-  process.env.BETTER_AUTH_URL,
-  `http://localhost:${localAuthPort}`,
-  `http://127.0.0.1:${localAuthPort}`,
-].filter((origin): origin is string => Boolean(origin));
 
+const trustedOrigins = async (request?: Request) => {
+  const origins = [
+    process.env.BETTER_AUTH_URL,
+    `http://localhost:${localAuthPort}`,
+    `http://127.0.0.1:${localAuthPort}`,
+  ];
+
+  if (request) {
+    const requestUrl = new URL(request.url);
+
+    // Keep the request URL origin.
+    if (requestUrl.protocol === "http:" || requestUrl.protocol === "https:") {
+      origins.push(requestUrl.origin);
+    }
+
+    // Validate the browser origin against the actual request host.
+    const originHeader = request.headers.get("origin");
+
+    const requestHost = request.headers.get("host") || requestUrl.host;
+    const forwardedProtocol = request.headers
+      .get("x-forwarded-proto")
+      ?.split(",")[0]
+      .trim();
+
+    const expectedProtocol = forwardedProtocol
+      ? `${forwardedProtocol.replace(/:$/, "")}:`
+      : requestUrl.protocol;
+
+    if (originHeader && requestHost) {
+      try {
+        const originUrl = new URL(originHeader);
+
+        if (
+          (originUrl.protocol === "http:" || originUrl.protocol === "https:") &&
+          originUrl.host.toLowerCase() === requestHost.toLowerCase() &&
+          originUrl.protocol === expectedProtocol
+        ) {
+          origins.push(originUrl.origin);
+        }
+      } catch {
+        // Ignore malformed origins.
+      }
+    }
+  }
+
+  return [
+    ...new Set(origins.filter((origin): origin is string => Boolean(origin))),
+  ];
+};
 export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
   trustedOrigins,

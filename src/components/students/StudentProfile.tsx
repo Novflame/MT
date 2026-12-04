@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 
@@ -95,6 +96,15 @@ export type StudentProfileType = {
         createdAt: string;
     }[];
 
+    financial?: {
+        currencyCode: string;
+        currencyScale: number;
+        invoices: { id: string; invoiceNumber: string; issueDate: string; total: number; paid: number; balance: number; status: string }[];
+        payments: { id: string; receiptNumber: string; paidAt: string; amount: number; paymentMethod: string; status: string }[];
+        totalInvoiced: number;
+        totalPaid: number;
+        balance: number;
+    } | null;
     timeline: {
         id: string;
         date: string;
@@ -112,9 +122,11 @@ type Tab =
     | "academic"
     | "attendance"
     | "parents"
-    | "history";
+    | "history"
+    | "financial";
 
 export default function StudentProfile({ profile }: Props) {
+    const { locale } = useLanguage()
     const [activeTab, setActiveTab] = useState<Tab>("overview");
 
     const student = profile.student;
@@ -127,27 +139,20 @@ export default function StudentProfile({ profile }: Props) {
         .filter(Boolean)
         .join(" ");
 
+    const tabLabels = locale === "ar" ? {
+        overview: "نظرة عامة", academic: "الأكاديمية", attendance: "الحضور", parents: "أولياء الأمور", history: "السجل",
+    } : locale === "fr" ? {
+        overview: "Vue d'ensemble", academic: "Scolarité", attendance: "Présence", parents: "Parents", history: "Historique",
+    } : {
+        overview: "Overview", academic: "Academic", attendance: "Attendance", parents: "Parents", history: "History",
+    }
     const tabs: { id: Tab; label: string }[] = [
-        {
-            id: "overview",
-            label: "Overview",
-        },
-        {
-            id: "academic",
-            label: "Academic",
-        },
-        {
-            id: "attendance",
-            label: "Attendance",
-        },
-        {
-            id: "parents",
-            label: "Parents",
-        },
-        {
-            id: "history",
-            label: "History",
-        },
+        { id: "overview", label: tabLabels.overview },
+        { id: "academic", label: tabLabels.academic },
+        { id: "attendance", label: tabLabels.attendance },
+        { id: "parents", label: tabLabels.parents },
+        { id: "history", label: tabLabels.history },
+        ...(profile.financial ? [{ id: "financial" as const, label: locale === "ar" ? "التقرير المالي" : locale === "fr" ? "Rapport financier" : "Financial report" }] : []),
     ];
 
     return (
@@ -168,12 +173,12 @@ export default function StudentProfile({ profile }: Props) {
                 transition={{
                     duration: 0.45,
                 }}
-                className="overflow-hidden rounded-3xl border border-white/10 bg-white/4 shadow-2xl"
+                className="overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl"
             >
                 <div className="p-6 sm:p-8">
                     <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex min-w-0 items-center gap-5">
-                            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/10 text-2xl font-bold">
+                            <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 text-2xl font-bold">
                                 {student.photo ? (
                                     <Image
                                         src={student.photo}
@@ -195,20 +200,20 @@ export default function StudentProfile({ profile }: Props) {
                                         {fullName}
                                     </h1>
 
-                                    <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">
+                                    <span className="rounded-full bg-emerald-50 dark:bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                                         {student.status}
                                     </span>
                                 </div>
 
-                                <p className="mt-2 break-words text-sm text-slate-400">
+                                <p className="mt-2 break-words text-sm text-slate-500 dark:text-slate-400">
                                     Admission No:
-                                    <span className="ml-2 break-all text-slate-200">
+                                    <span className="ml-2 break-all text-slate-700 dark:text-slate-200">
                                         {student.admissionNumber}
                                     </span>
                                 </p>
 
                                 {profile.currentEnrollment && (
-                                    <p className="mt-1 text-sm text-slate-400">
+                                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                                         {
                                             profile.currentEnrollment.class
                                                 .name
@@ -258,7 +263,7 @@ export default function StudentProfile({ profile }: Props) {
             {/* Tabs */}
             {/* ========================= */}
 
-            <div className="rounded-2xl border border-white/10 bg-white/3 p-2">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-2">
                 <div className="flex gap-1 overflow-x-auto">
                     {tabs.map((tab) => {
                         const active = activeTab === tab.id;
@@ -268,12 +273,12 @@ export default function StudentProfile({ profile }: Props) {
                                 key={tab.id}
                                 type="button"
                                 onClick={() => setActiveTab(tab.id)}
-                                className="relative whitespace-nowrap rounded-xl px-4 py-2.5 text-sm text-slate-400 transition hover:text-white"
+                                className="relative whitespace-nowrap rounded-xl px-4 py-2.5 text-sm text-slate-500 dark:text-slate-400 transition hover:text-slate-900 dark:hover:text-white"
                             >
                                 {active && (
                                     <motion.div
                                         layoutId="student-profile-tab"
-                                        className="absolute inset-0 rounded-xl bg-white/10"
+                                        className="absolute inset-0 rounded-xl bg-slate-100 dark:bg-slate-800"
                                         transition={{
                                             type: "spring",
                                             stiffness: 400,
@@ -333,9 +338,51 @@ export default function StudentProfile({ profile }: Props) {
                     {activeTab === "history" && (
                         <History profile={profile} />
                     )}
+
+                    {activeTab === "financial" && profile.financial && (
+                        <StudentFinancialReport report={profile.financial} />
+                    )}
                 </motion.div>
             </AnimatePresence>
         </div>
+    );
+}
+
+function StudentFinancialReport({ report }: { report: NonNullable<StudentProfileType["financial"]> }) {
+    const { locale } = useLanguage()
+    const labels = locale === "ar" ? {
+        total: "إجمالي الرسوم", paid: "المدفوع", balance: "المتبقي", invoices: "الفواتير والأرصدة",
+        invoice: "الفاتورة", date: "التاريخ", amount: "الإجمالي", receipt: "الإيصال", method: "طريقة الدفع",
+        history: "سجل المدفوعات", print: "طباعة الكشف", noInvoices: "لا توجد فواتير لهذا الطالب.", noPayments: "لا توجد مدفوعات مسجلة.",
+    } : locale === "fr" ? {
+        total: "Total des frais", paid: "Payé", balance: "Solde", invoices: "Factures et soldes",
+        invoice: "Facture", date: "Date", amount: "Total", receipt: "Reçu", method: "Mode de paiement",
+        history: "Historique des paiements", print: "Imprimer le relevé", noInvoices: "Aucune facture pour cet élève.", noPayments: "Aucun paiement enregistré.",
+    } : {
+        total: "Total fees", paid: "Paid", balance: "Remaining", invoices: "Invoices and balances",
+        invoice: "Invoice", date: "Date", amount: "Total", receipt: "Receipt", method: "Payment method",
+        history: "Payment history", print: "Print statement", noInvoices: "No student invoices found.", noPayments: "No payments recorded.",
+    }
+    const format = (amount: number) => new Intl.NumberFormat(locale === "ar" ? "ar" : locale === "fr" ? "fr-FR" : "en", { minimumFractionDigits: report.currencyScale, maximumFractionDigits: report.currencyScale }).format(amount / (10 ** report.currencyScale)) + ` ${report.currencyCode}`;
+    return (
+        <section className="space-y-5">
+            <div className="grid gap-3 sm:grid-cols-3">
+                {[ ["Total fees", report.totalInvoiced], ["Paid", report.totalPaid], ["Remaining", report.balance] ].map(([label, value]) => (
+                    <article key={String(label)} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-5">
+                        <p className="text-sm text-slate-500 dark:text-slate-400">{label}</p>
+                        <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{format(Number(value))}</p>
+                    </article>
+                ))}
+            </div>
+            <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
+                <div className="border-b border-slate-200 dark:border-slate-800 p-4"><h2 className="font-semibold text-slate-900 dark:text-white">{labels.invoices}</h2></div>
+                <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead className="text-slate-500 dark:text-slate-400"><tr><th className="p-3 text-start">{labels.invoice}</th><th className="p-3 text-start">{labels.date}</th><th className="p-3 text-end">{labels.amount}</th><th className="p-3 text-end">{labels.paid}</th><th className="p-3 text-end">{labels.balance}</th></tr></thead><tbody>{report.invoices.map((invoice) => <tr key={invoice.id} className="border-t border-slate-200 dark:border-slate-800"><td className="p-3">{invoice.invoiceNumber} <span className="text-xs text-slate-500">{invoice.status}</span></td><td className="p-3">{invoice.issueDate}</td><td className="p-3 text-end">{format(invoice.total)}</td><td className="p-3 text-end">{format(invoice.paid)}</td><td className="p-3 text-end font-semibold">{format(invoice.balance)}</td></tr>)}</tbody></table>{!report.invoices.length && <p className="p-5 text-center text-slate-500 dark:text-slate-400">{labels.noInvoices}</p>}</div>
+            </div>
+            <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
+                <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 p-4"><h2 className="font-semibold text-slate-900 dark:text-white">{labels.history}</h2><button type="button" onClick={() => window.print()} className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800">{labels.print}</button></div>
+                <div className="overflow-x-auto"><table className="w-full min-w-[540px] text-sm"><thead className="text-slate-500 dark:text-slate-400"><tr><th className="p-3 text-start">{labels.receipt}</th><th className="p-3 text-start">{labels.date}</th><th className="p-3 text-start">{labels.method}</th><th className="p-3 text-end">{labels.amount}</th></tr></thead><tbody>{report.payments.map((payment) => <tr key={payment.id} className="border-t border-slate-200 dark:border-slate-800"><td className="p-3">{payment.receiptNumber}</td><td className="p-3">{payment.paidAt}</td><td className="p-3">{payment.paymentMethod.replaceAll("_", " ")}</td><td className="p-3 text-end font-semibold">{format(payment.amount)}</td></tr>)}</tbody></table>{!report.payments.length && <p className="p-5 text-center text-slate-500 dark:text-slate-400">{labels.noPayments}</p>}</div>
+            </div>
+        </section>
     );
 }
 
@@ -358,9 +405,9 @@ function StatCard({
             transition={{
                 duration: 0.2,
             }}
-            className="rounded-2xl border border-white/10 bg-white/4 p-5"
+            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5"
         >
-            <p className="text-sm text-slate-400">{label}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{label}</p>
 
             <p className="mt-2 text-2xl font-bold">{value}</p>
         </motion.div>
@@ -431,14 +478,14 @@ function Overview({ profile }: { profile: StudentProfileType }) {
                         />
                     </>
                 ) : (
-                    <p className="text-sm text-slate-400">
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
                         Student is not currently enrolled.
                     </p>
                 )}
             </Section>
 
             <Section title="Notes">
-                <p className="text-sm leading-7 text-slate-300">
+                <p className="text-sm leading-7 text-slate-700 dark:text-slate-300">
                     {student.notes ?? "No notes available."}
                 </p>
             </Section>
@@ -465,12 +512,12 @@ function Academic({ profile }: { profile: StudentProfileType }) {
                                         {subject.name}
                                     </span>
 
-                                    <span className="text-slate-400">
+                                    <span className="text-slate-500 dark:text-slate-400">
                                         {subject.average}%
                                     </span>
                                 </div>
 
-                                <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                                <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                                     <motion.div
                                         initial={{
                                             width: 0,
@@ -499,7 +546,7 @@ function Academic({ profile }: { profile: StudentProfileType }) {
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-150 text-left text-sm">
-                            <thead className="border-b border-white/10 text-slate-400">
+                            <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
                                 <tr>
                                     <th className="px-3 py-3">
                                         Assessment
@@ -524,13 +571,13 @@ function Academic({ profile }: { profile: StudentProfileType }) {
                                     (grade) => (
                                         <tr
                                             key={grade.id}
-                                            className="border-b border-white/5"
+                                            className="border-b border-slate-200 dark:border-slate-800"
                                         >
                                             <td className="px-3 py-3">
                                                 {grade.title}
                                             </td>
 
-                                            <td className="px-3 py-3 text-slate-400">
+                                            <td className="px-3 py-3 text-slate-500 dark:text-slate-400">
                                                 {grade.subjectName}
                                             </td>
 
@@ -538,7 +585,7 @@ function Academic({ profile }: { profile: StudentProfileType }) {
                                                 {grade.score}/{grade.maxScore}
                                             </td>
 
-                                            <td className="px-3 py-3 text-slate-400">
+                                            <td className="px-3 py-3 text-slate-500 dark:text-slate-400">
                                                 {grade.date}
                                             </td>
                                         </tr>
@@ -590,20 +637,20 @@ function Attendance({ profile }: { profile: StudentProfileType }) {
                         {profile.attendance.recent.map((record) => (
                             <div
                                 key={record.id}
-                                className="flex flex-col gap-3 rounded-xl border border-white/5 bg-white/2 p-4 sm:flex-row sm:items-center sm:justify-between"
+                                className="flex flex-col gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-4 sm:flex-row sm:items-center sm:justify-between"
                             >
                                 <div>
                                     <p className="font-medium">
                                         {record.date}
                                     </p>
 
-                                    <p className="mt-1 text-xs text-slate-400">
+                                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                                         {record.note ??
                                             "Attendance recorded"}
                                     </p>
                                 </div>
 
-                                <span className="w-fit rounded-full bg-white/10 px-3 py-1 text-xs">
+                                <span className="w-fit rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1 text-xs">
                                     {record.status}
                                 </span>
                             </div>
@@ -632,13 +679,13 @@ function Parents({ profile }: { profile: StudentProfileType }) {
                             whileHover={{
                                 y: -3,
                             }}
-                            className="rounded-2xl border border-white/10 bg-white/3 p-5"
+                            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-5"
                         >
                             <h3 className="font-semibold">
                                 {parent.name}
                             </h3>
 
-                            <p className="mt-2 text-sm text-slate-400">
+                            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
                                 {parent.phone}
                             </p>
                         </motion.div>
@@ -664,7 +711,7 @@ function History({ profile }: { profile: StudentProfileType }) {
                         {profile.enrollments.map((enrollment) => (
                             <div
                                 key={enrollment.id}
-                                className="rounded-2xl border border-white/10 bg-white/3 p-5"
+                                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-5"
                             >
                                 <div className="flex flex-col justify-between gap-2 sm:flex-row">
                                     <div>
@@ -672,13 +719,13 @@ function History({ profile }: { profile: StudentProfileType }) {
                                             {enrollment.class.name}
                                         </h3>
 
-                                        <p className="mt-1 text-sm text-slate-400">
+                                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                                             Grade{" "}
                                             {enrollment.class.gradeLevel}
                                         </p>
                                     </div>
 
-                                    <span className="text-sm text-slate-400">
+                                    <span className="text-sm text-slate-500 dark:text-slate-400">
                                         {
                                             enrollment.academicYear
                                                 .name
@@ -699,7 +746,7 @@ function History({ profile }: { profile: StudentProfileType }) {
                         {profile.promotion.map((promotion) => (
                             <div
                                 key={promotion.id}
-                                className="rounded-2xl border border-white/10 bg-white/3 p-5"
+                                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-5"
                             >
                                 <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
                                     <div>
@@ -712,7 +759,7 @@ function History({ profile }: { profile: StudentProfileType }) {
                                                 "Not promoted"}
                                         </p>
 
-                                        <p className="mt-1 text-sm text-slate-400">
+                                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                                             {promotion.finalDecision}
                                         </p>
                                     </div>
@@ -731,7 +778,7 @@ function History({ profile }: { profile: StudentProfileType }) {
                 {profile.timeline.length === 0 ? (
                     <Empty text="No timeline events yet." />
                 ) : (
-                    <div className="relative ml-3 border-l border-white/10 pl-6">
+                    <div className="relative ml-3 border-l border-slate-200 dark:border-slate-800 pl-6">
                         {profile.timeline.map((event) => (
                             <div
                                 key={event.id}
@@ -747,7 +794,7 @@ function History({ profile }: { profile: StudentProfileType }) {
                                     {event.title}
                                 </h3>
 
-                                <p className="mt-1 text-sm text-slate-400">
+                                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                                     {event.description}
                                 </p>
                             </div>
@@ -771,7 +818,7 @@ function Section({
     children: React.ReactNode;
 }) {
     return (
-        <section className="min-w-0 rounded-2xl border border-white/10 bg-white/4 p-4 sm:p-6">
+        <section className="min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6">
             <h2 className="mb-5 text-lg font-semibold">{title}</h2>
 
             {children}
@@ -787,8 +834,8 @@ function Info({
     value: string;
 }) {
     return (
-        <div className="flex min-w-0 items-start justify-between gap-4 border-b border-white/5 py-3 last:border-0">
-            <span className="shrink-0 text-sm text-slate-400">
+        <div className="flex min-w-0 items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 py-3 last:border-0">
+            <span className="shrink-0 text-sm text-slate-500 dark:text-slate-400">
                 {label}
             </span>
 
@@ -801,7 +848,7 @@ function Info({
 
 function Empty({ text }: { text: string }) {
     return (
-        <div className="rounded-xl border border-dashed border-white/10 p-8 text-center text-sm text-slate-500">
+        <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-slate-500">
             {text}
         </div>
     );

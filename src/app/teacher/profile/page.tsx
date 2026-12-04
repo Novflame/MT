@@ -5,6 +5,7 @@ import { requireSession } from "@/auth/session"
 import { getActiveAcademicYear } from "@/db/academic-year"
 import { getSchoolDB } from "@/db"
 import { teacherAssignments } from "@/db/schema"
+import StaffFinancialReport from "@/components/profile/staffFinancial"
 
 export default async function TeacherProfilePage() {
     const session = await requireSession()
@@ -197,6 +198,8 @@ export default async function TeacherProfilePage() {
                         )}
                     </section>
                 </section>
+
+                <StaffFinancialReport userId={session.user.id} />
             </div>
         </main>
     )

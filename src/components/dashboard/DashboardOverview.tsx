@@ -55,6 +55,12 @@ type AnalyticsData = {
     attendanceSummary: AttendanceSummary
     attendanceTrend: AttendanceTrend[]
 
+    activeAcademicYear: {
+        name: string
+        startDate: string
+        endDate: string
+    } | null
+
     academicPerformance: AcademicPerformance[]
 }
 
@@ -148,6 +154,10 @@ type DashboardCardProps = {
     children: React.ReactNode
     className?: string
 }
+
+type AttendancePeriod = "week" | "month" | "year"
+
+
 
 function DashboardCard({
     children,
@@ -269,7 +279,54 @@ function StatCard({
 // =========================
 // Dashboard
 // =========================
+function formatLocalDate(date: Date): string {
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, "0")
+    const day = String(date.getDate()).padStart(2, "0")
 
+    return `${year}-${month}-${day}`
+}
+
+function getAttendanceDateRange(
+    period: AttendancePeriod,
+) {
+    const today = new Date()
+
+    if (period === "week") {
+        // Sunday through Saturday
+        const start = new Date(today)
+        start.setDate(today.getDate() - today.getDay())
+
+        const end = new Date(start)
+        end.setDate(start.getDate() + 6)
+
+        return {
+            startDate: formatLocalDate(start),
+            endDate: formatLocalDate(end),
+        }
+    }
+
+    if (period === "month") {
+        const start = new Date(
+            today.getFullYear(),
+            today.getMonth(),
+            1,
+        )
+
+        const end = new Date(
+            today.getFullYear(),
+            today.getMonth() + 1,
+            0,
+        )
+
+        return {
+            startDate: formatLocalDate(start),
+            endDate: formatLocalDate(end),
+        }
+    }
+
+    return null
+}
 export default function DashboardOverview() {
     const [data, setData] =
         useState<AnalyticsData | null>(null)
@@ -279,6 +336,10 @@ export default function DashboardOverview() {
 
     const [error, setError] =
         useState("")
+
+
+const [attendancePeriod, setAttendancePeriod] =
+    useState<AttendancePeriod>("week")
 
     /*
      * Keep the dashboard charts synchronized with
@@ -464,6 +525,35 @@ export default function DashboardOverview() {
     if (!data) {
         return null
     }
+    // =========================
+// Filter Attendance Trend
+// =========================
+
+const attendanceDateRange =
+    getAttendanceDateRange(attendancePeriod)
+
+const filteredAttendanceTrend =
+    data.attendanceTrend.filter(item => {
+
+        if (attendancePeriod === "year") {
+            const academicYear = data.activeAcademicYear
+
+            if (!academicYear) {
+                return false
+            }
+
+            return (
+                item.date >= academicYear.startDate &&
+                item.date <= academicYear.endDate
+            )
+        }
+
+        return (
+            attendanceDateRange !== null &&
+            item.date >= attendanceDateRange.startDate &&
+            item.date <= attendanceDateRange.endDate
+        )
+    })
 
 
     // =========================
@@ -522,7 +612,7 @@ export default function DashboardOverview() {
             type: "category",
 
             data:
-                data.attendanceTrend.map(
+               filteredAttendanceTrend.map(
                     item => item.date,
                 ),
 
@@ -571,7 +661,7 @@ export default function DashboardOverview() {
                 smooth: true,
 
                 data:
-                    data.attendanceTrend.map(
+                    filteredAttendanceTrend.map(
                         item => item.present,
                     ),
 
@@ -590,7 +680,7 @@ export default function DashboardOverview() {
                 smooth: true,
 
                 data:
-                    data.attendanceTrend.map(
+                    filteredAttendanceTrend.map(
                         item => item.absent,
                     ),
 
@@ -609,7 +699,7 @@ export default function DashboardOverview() {
                 smooth: true,
 
                 data:
-                    data.attendanceTrend.map(
+                   filteredAttendanceTrend.map(
                         item => item.late,
                     ),
 
@@ -628,7 +718,7 @@ export default function DashboardOverview() {
                 smooth: true,
 
                 data:
-                    data.attendanceTrend.map(
+                   filteredAttendanceTrend.map(
                         item => item.excused,
                     ),
 
@@ -966,6 +1056,9 @@ export default function DashboardOverview() {
                 data.attendanceSummary.excused,
         },
     ]
+// =========================
+// Filter Attendance Trend
+// =========================
 
 
     // =========================
@@ -1090,7 +1183,7 @@ export default function DashboardOverview() {
                 <DashboardCard
                     className="p-4 sm:p-6"
                 >
-                    <section
+                    {/* <section
                         aria-labelledby="attendance-trend-title"
                     >
                         <div className="min-w-0">
@@ -1155,6 +1248,7 @@ export default function DashboardOverview() {
                         )}
 
                         {data.attendanceTrend.length > 0 && (
+
                             <div
                                 className={`${getTableWrapperStyles()} mt-4`}
                                 tabIndex={0}
@@ -1249,7 +1343,193 @@ export default function DashboardOverview() {
                                 </table>
                             </div>
                         )}
-                    </section>
+                    </section> */}
+
+                    <section aria-labelledby="attendance-trend-title">
+
+    {/* Header + Period Selector */}
+    <div className="
+        flex flex-col gap-3
+        sm:flex-row
+        sm:items-start
+        sm:justify-between
+    ">
+        <div className="min-w-0">
+            <h2
+                id="attendance-trend-title"
+                className="text-lg font-semibold text-slate-900 dark:text-slate-100"
+            >
+                Attendance Trend
+            </h2>
+
+            <p
+                id="attendance-trend-description"
+                className={getSectionDescriptionStyles()}
+            >
+                Daily attendance record counts by status for the selected period.
+            </p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+            <label
+                htmlFor="attendance-trend-period"
+                className="text-sm font-medium text-slate-600 dark:text-slate-300"
+            >
+                Period
+            </label>
+
+            <select
+                id="attendance-trend-period"
+                value={attendancePeriod}
+                onChange={event =>
+                    setAttendancePeriod(
+                        event.target.value as AttendancePeriod
+                    )
+                }
+                className="
+                    rounded-lg
+                    border border-slate-300
+                    bg-white
+                    px-3 py-2
+                    text-sm
+                    text-slate-800
+                    outline-none
+                    focus:border-blue-500
+                    focus:ring-2
+                    focus:ring-blue-500/20
+                    dark:border-slate-700
+                    dark:bg-slate-800
+                    dark:text-slate-100
+                "
+            >
+                <option value="week">This Week</option>
+                <option value="month">This Month</option>
+                <option value="year">All Year</option>
+            </select>
+        </div>
+    </div>
+
+    {/* Attendance Chart */}
+    {filteredAttendanceTrend.length > 0 ? (
+        <div
+            className="
+                mt-4
+                h-64
+                min-w-0
+                sm:h-72
+            "
+            role="img"
+            aria-labelledby="attendance-trend-title"
+            aria-describedby="attendance-trend-description"
+        >
+            <ReactECharts
+                style={{
+                    width: "100%",
+                    height: "100%",
+                }}
+                option={attendanceTrendOption}
+            />
+        </div>
+    ) : (
+        <div
+            className="
+                mt-4
+                flex h-64
+                items-center
+                justify-center
+                rounded-lg
+                bg-slate-50
+                px-4
+                text-center
+                text-sm
+                text-slate-600
+                dark:bg-slate-800
+                dark:text-slate-400
+                sm:h-72
+            "
+            role="status"
+        >
+            No attendance records for this period.
+        </div>
+    )}
+
+    {/* Attendance Table */}
+    {filteredAttendanceTrend.length > 0 && (
+        <div
+            className={`${getTableWrapperStyles()} mt-4`}
+            tabIndex={0}
+            aria-label="Attendance trend data table"
+        >
+            <table
+                className={`
+                    ${getTableStyles()}
+                    min-w-136
+                `}
+            >
+                <caption className="sr-only">
+                    Daily attendance record counts by status
+                </caption>
+
+                <thead className={getTableHeadStyles()}>
+                    <tr>
+                        <th scope="col" className="px-3 py-2 font-semibold">
+                            Date
+                        </th>
+
+                        <th scope="col" className="px-3 py-2 font-semibold">
+                            Present (records)
+                        </th>
+
+                        <th scope="col" className="px-3 py-2 font-semibold">
+                            Absent (records)
+                        </th>
+
+                        <th scope="col" className="px-3 py-2 font-semibold">
+                            Late (records)
+                        </th>
+
+                        <th scope="col" className="px-3 py-2 font-semibold">
+                            Excused (records)
+                        </th>
+                    </tr>
+                </thead>
+
+                <tbody className={getTableBodyStyles()}>
+                    {filteredAttendanceTrend.map(item => (
+                        <tr
+                            key={item.date}
+                            className={getTableRowStyles()}
+                        >
+                            <th
+                                scope="row"
+                                className="whitespace-nowrap px-3 py-2 font-medium"
+                            >
+                                {item.date}
+                            </th>
+
+                            <td className="px-3 py-2 font-medium text-green-700 dark:text-green-400">
+                                {item.present}
+                            </td>
+
+                            <td className="px-3 py-2 font-medium text-red-700 dark:text-red-400">
+                                {item.absent}
+                            </td>
+
+                            <td className="px-3 py-2">
+                                {item.late}
+                            </td>
+
+                            <td className="px-3 py-2">
+                                {item.excused}
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    )}
+
+</section>
                 </DashboardCard>
 
 

@@ -8,6 +8,8 @@ import { getActiveAcademicYear } from "@/db/academic-year"
 import { getStudentFullName } from "@/lib/student-name"
 import { classHeads, coreSubjects, departmentHeads, teacherAssignments } from "@/db/schema"
 import type { Role } from "@/auth/permissions"
+import { getLocale } from "@/lib/i18n/server"
+import { studentsUiTranslations } from "@/lib/i18n/translations"
 
 export default async function StudentsPage() {
   const session = await requirePermission("students.read")
@@ -18,6 +20,8 @@ export default async function StudentsPage() {
   if (role === "parent") redirect("/parent")
 
   const db = await getSchoolDB()
+  const locale = await getLocale()
+  const labels = studentsUiTranslations[locale]
   const academicYear = await getActiveAcademicYear()
   const [allStudents, classes] = await Promise.all([
     db.query.students.findMany({
@@ -72,11 +76,13 @@ export default async function StudentsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 p-4 sm:p-8 dark:bg-slate-950">
-      <div className="mx-auto max-w-5xl">
-        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">Students</h1>
-        <p className="mt-2 text-gray-600 dark:text-slate-300">Manage students within your authorized school scope.</p>
-        <div className="mt-8">
+    <main dir={locale === "ar" ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 px-3 py-5 text-slate-900 dark:bg-slate-950 dark:text-slate-100 sm:px-6 sm:py-7">
+      <div className="mx-auto w-full max-w-7xl space-y-5">
+        <header className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">{labels.Students}</h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{labels["Manage students within your authorized school scope."]}</p>
+        </header>
+        <div className="min-w-0">
           <StudentsManager
             classes={classes.filter((schoolClass) => !visibleClassIds || visibleClassIds.has(schoolClass.id)).map((schoolClass) => ({ id: schoolClass.id, name: schoolClass.name, gradeLevel: schoolClass.gradeLevel }))}
             academicYearName={academicYear.name}

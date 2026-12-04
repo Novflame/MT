@@ -1,6 +1,7 @@
 export type Role =
   | "principal"
   | "deputy"
+  | "accountant"
   | "head_of_class"
   | "head_of_department"
   | "teacher"
@@ -104,7 +105,13 @@ export const permissions = [
   "settings.read",
   "settings.update",
 
-    // Backups
+    // Finance
+  "finance.read",
+  "finance.manage",
+  "finance.settings",
+  "finance.approve",
+
+  // Backups
   "backups.read",
   "backups.create",
   "backups.restore",
@@ -114,6 +121,11 @@ export const permissions = [
 export type Permission = (typeof permissions)[number];
 
 const rolePermissions: Record<Role, Permission[]> = {
+  accountant: [
+    "finance.read",
+    "finance.manage",
+    "finance.settings",
+  ],
   // =========================
   // PRINCIPAL
   // =========================

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Next.js 15 server instrumentation.
  *
  * If this project already has src/instrumentation.ts or instrumentation.ts
@@ -12,5 +12,5 @@ export async function register(): Promise<void> {
     "./lib/server-discovery"
   );
 
-  startTaseetyServerDiscovery();
+  await startTaseetyServerDiscovery();
 }

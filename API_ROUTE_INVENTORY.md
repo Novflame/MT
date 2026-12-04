@@ -1,6 +1,6 @@
 # API route inventory and test coverage
 
-Generated from the source tree: **50 route files**. This is a source-derived inventory, not a claim that every endpoint has passed a security test.
+Generated from the source tree: **58 route files**. This is a source-derived inventory, not a claim that every endpoint has passed a security test.
 
 | Route | Methods | Guard / permission detected | Automated test status |
 |---|---|---|---|
@@ -26,6 +26,15 @@ Generated from the source tree: **50 route files**. This is a source-derived inv
 | /api/departments | GET, POST, PATCH, DELETE | departments.read, departments.create, departments.update, departments.delete | Not directly exercised by current route tests |
 | /api/enrollments | GET | results.read | Not directly exercised by current route tests |
 | /api/exams | GET, POST, PATCH, DELETE | exams.read, exams.create, exams.update, exams.delete | Not directly exercised by current route tests |
+| /api/finance | GET | finance.read | Not directly exercised by current route tests |
+| /api/finance/accounts | GET, POST, PATCH | finance.read, finance.settings | Not directly exercised by current route tests |
+| /api/finance/audit | GET | finance.approve (principal/deputy oversight) | Not directly exercised by current route tests |
+| /api/finance/cashbook | GET, POST | finance.read, finance.manage, finance.approve for reversals | Not directly exercised by current route tests |
+| /api/finance/fees | GET, POST | finance.read, finance.manage, finance.approve for invoice voiding | Not directly exercised by current route tests |
+| /api/finance/payments | GET, POST | finance.read, finance.manage, finance.approve for payment reversals | Not directly exercised by current route tests |
+| /api/finance/payroll | GET, POST | finance.read, finance.manage, finance.settings, finance.approve | Not directly exercised by current route tests |
+| /api/finance/settings | GET, PATCH | finance.read, finance.settings | Not directly exercised by current route tests |
+
 | /api/grades | GET, POST | grades.read, grades.create | Not directly exercised by current route tests |
 | /api/notifications | GET, PATCH | requireSession: authenticated session guard; verify resource role scope | Not directly exercised by current route tests |
 | /api/parent-students | GET, POST | users.update | Not directly exercised by current route tests |

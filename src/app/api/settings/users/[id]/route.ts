@@ -179,6 +179,7 @@ export async function PATCH(
                 "head_of_class",
                 "head_of_department",
                 "teacher",
+                "accountant",
             ]
 
 
@@ -201,6 +202,10 @@ export async function PATCH(
 
 
             // The deputy may assign only non-administrative staff roles.
+            if (body.schoolRole === "accountant" && currentRole !== "principal") {
+                return NextResponse.json({ error: "Only the principal can assign the accountant role." }, { status: 403 })
+            }
+
             if (currentRole !== "principal" && (currentRole !== "deputy" || body.schoolRole === "deputy" || body.schoolRole === "principal")) {
                 return NextResponse.json({ error: "You are not allowed to assign this role." }, { status: 403 })
             }

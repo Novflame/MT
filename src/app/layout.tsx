@@ -45,6 +45,7 @@ export default async function RootLayout({
                 if ([
                     "principal",
                     "deputy",
+                    "accountant",
                     "head_of_class",
                     "head_of_department",
                     "teacher",

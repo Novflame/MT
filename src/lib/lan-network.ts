@@ -1,4 +1,4 @@
-import os from "node:os";
+﻿const os = process.getBuiltinModule("node:os") as typeof import("node:os");
 
 function isPrivateIPv4(address: string): boolean {
   const octets = address.split(".").map(Number);

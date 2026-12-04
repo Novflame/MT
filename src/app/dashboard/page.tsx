@@ -8,8 +8,14 @@ import DashboardShell from "@/components/dashboard/DashboardShell"
 
 import { getLocale } from "@/lib/i18n/server"
 import type { Locale } from "@/lib/i18n/translations"
+import { getStartupState } from "@/lib/startup-state"
 
 export default async function DashboardPage() {
+    const startup = await getStartupState()
+    if (startup.phase !== "application") {
+        redirect("/startup")
+    }
+
     const session = await requireSession()
 
     if (!session) {
@@ -17,6 +23,8 @@ export default async function DashboardPage() {
     }
 
     const role = session.user.schoolRole
+
+    if (role === "accountant") redirect("/finance")
 
     if (
         role === "teacher" ||
@@ -115,4 +123,3 @@ function getWelcomeText(
 
     return `Welcome back, ${name}`
 }
-

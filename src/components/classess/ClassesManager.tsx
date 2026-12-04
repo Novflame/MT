@@ -2,6 +2,8 @@
 "use client"
 
 import { useState } from "react"
+import { useLanguage } from "@/components/providers/LanguageProvider"
+import { classesUiTranslations } from "@/lib/i18n/translations"
 
 type SchoolClass = {
     id: string
@@ -16,6 +18,8 @@ type Props = {
 export default function ClassesManager({
     classes,
 }: Props) {
+    const { locale, direction } = useLanguage()
+    const labels = classesUiTranslations[locale]
     const [name, setName] = useState("")
     const [gradeLevel, setGradeLevel] =
         useState("")
@@ -53,7 +57,7 @@ export default function ClassesManager({
             if (!response.ok) {
                 throw new Error(
                     data.error ||
-                        "Failed to create class",
+                        labels.failed,
                 )
             }
 
@@ -67,7 +71,7 @@ export default function ClassesManager({
             alert(
                 error instanceof Error
                     ? error.message
-                    : "Failed to create class",
+                    : labels.failed,
             )
         } finally {
             setLoading(false)
@@ -75,27 +79,24 @@ export default function ClassesManager({
     }
 
     return (
-        <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-blue-400 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <section dir={direction} className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
 
             {/* Header */}
- <div className="border-b border-slate-200 px-4 py-1 sm:px-6 dark:border-slate-800">
+ <div className="border-b border-slate-200 px-4 py-4 sm:px-6 dark:border-slate-800">
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 className="text-lg font-semibold text-slate-900 dark:text-white sm:text-xl">
-                            Class Management
+                            {labels.management}
                         </h2>
 
                         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                            Create and view classes
-                            organized by grade.
+                            {labels.createView}
                         </p>
                     </div>
 
                     <div className="mt-3 inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300 sm:mt-0">
                         {classes.length}{" "}
-                        {classes.length === 1
-                            ? "class"
-                            : "classes"}
+                        {classes.length === 1 ? labels.classCount : labels.classesCount}
                     </div>
                 </div>
             </div>
@@ -104,12 +105,11 @@ export default function ClassesManager({
             <div className="border-b border-slate-200 bg-slate-50/70 p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-950/40">
                 <div className="mb-4">
                     <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                        Add New Class
+                        {labels.addNew}
                     </h3>
 
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        Enter the class name and its
-                        corresponding grade level.
+                        {labels.enterDetails}
                     </p>
                 </div>
 
@@ -119,7 +119,7 @@ export default function ClassesManager({
                             htmlFor="class-name"
                             className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
                         >
-                            Class Name
+                            {labels.className}
                         </label>
 
                         <input
@@ -130,7 +130,7 @@ export default function ClassesManager({
                                     e.target.value,
                                 )
                             }
-                            placeholder="e.g. Class A"
+                            placeholder={labels.classPlaceholder}
                             className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-slate-500 dark:focus:ring-slate-800"
                         />
                     </div>
@@ -140,7 +140,7 @@ export default function ClassesManager({
                             htmlFor="grade-level"
                             className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
                         >
-                            Grade Level
+                            {labels.gradeLevel}
                         </label>
 
                         <input
@@ -153,7 +153,7 @@ export default function ClassesManager({
                                     e.target.value,
                                 )
                             }
-                            placeholder="Grade"
+                            placeholder={labels.gradePlaceholder}
                             className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-slate-500 dark:focus:ring-slate-800"
                         />
                     </div>
@@ -169,8 +169,8 @@ export default function ClassesManager({
                         className="w-full rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 lg:w-auto dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
                     >
                         {loading
-                            ? "Creating..."
-                            : "Add Class"}
+                            ? labels.creating
+                            : labels.addClass}
                     </button>
                 </div>
             </div>
@@ -180,12 +180,11 @@ export default function ClassesManager({
                 <div className="mb-4 flex items-center justify-between gap-3">
                     <div>
                         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                            Existing Classes
+                            {labels.existing}
                         </h3>
 
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            Classes currently registered
-                            in your school.
+                            {labels.currentlyRegistered}
                         </p>
                     </div>
                 </div>
@@ -193,12 +192,11 @@ export default function ClassesManager({
                 {classes.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-300 px-4 py-10 text-center dark:border-slate-700">
                         <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-                            No classes found
+                            {labels.noClasses}
                         </p>
 
                         <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-                            Add your first class using
-                            the form above.
+                            {labels.addFirst}
                         </p>
                     </div>
                 ) : (
@@ -220,13 +218,12 @@ export default function ClassesManager({
                                             </p>
 
                                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                                                Academic
-                                                class
+                                                {labels.academicClass}
                                             </p>
                                         </div>
 
                                         <span className="shrink-0 rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
-                                            Grade{" "}
+                                            {labels.grade}{" "}
                                             {
                                                 schoolClass.gradeLevel
                                             }

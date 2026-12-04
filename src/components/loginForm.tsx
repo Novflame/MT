@@ -36,7 +36,7 @@ export default function LoginForm() {
 
         setPassword("")
         setEmail("")
-        router.push("/dashboard")
+        router.push("/")
     }
 
     return (
@@ -45,11 +45,13 @@ export default function LoginForm() {
             className="w-full max-w-md space-y-6 rounded-2xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-200/60 dark:border-slate-700 dark:bg-slate-900 dark:shadow-slate-950/40"
         >
             <div>
-                <div className="mb-6 flex items-center justify-center rounded-xl bg-blue-600 text-lg font-bold text-white shadow-lg shadow-blue-200/80 dark:bg-blue-500 dark:shadow-blue-950/40">
-                    <Image src={logo}
-                    alt ="system-logo"
-                    width={50}
-                    height={50}/>
+                <div className="mb-6 flex items-center justify-center overflow-hidden rounded-2xl bg-slate-950/70 p-3 shadow-lg shadow-blue-500/10 ring-1 ring-blue-500/20 dark:bg-slate-950 dark:shadow-blue-500/20">
+                    <Image
+                        src={logo}
+                        alt="TASEETY system logo"
+                        priority
+                        className="h-20 w-auto object-contain drop-shadow-[0_0_18px_rgba(59,130,246,0.55)]"
+                    />
                 </div>
                 <p className="text-sm font-semibold uppercase tracking-[0.2em] text-blue-600 dark:text-blue-400">
                     School Management

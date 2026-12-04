@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
 
     output: "standalone",
 
+    serverExternalPackages: [
+        "dgram",
+        "os",
+    ],
+
     outputFileTracingIncludes: {
         "/**": [
             "./drizzle/central/**/*",

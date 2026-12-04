@@ -11,7 +11,10 @@ const { createRequire } = require('node:module')
 const projectRoot = path.resolve(__dirname, '..')
 const standaloneSource = path.join(projectRoot, '.next', 'standalone')
 const distRoot = path.join(projectRoot, 'dist', 'windows')
-const payloadRoot = path.join(distRoot, 'TASEETY')
+const payloadRoot = path.join(
+  distRoot,
+  `TASEETY-update-${new Date().toISOString().replace(/[:.]/g, '-')}`
+)
 const appStandalone = path.join(payloadRoot, 'app', 'standalone')
 const nodeExecutable = process.execPath
 

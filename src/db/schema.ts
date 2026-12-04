@@ -728,6 +728,353 @@ export const staffProfiles = sqliteTable(
             ),
     },
 )
+
+// =========================
+// FINANCE / ACCOUNTING
+// All amounts are stored as integer minor units in the school's configured currency.
+// Financial transactions are the immutable cashbook source for cash movement.
+export const financeSettings = sqliteTable("finance_settings", {
+    id: text("id").primaryKey().default("default"),
+    currencyCode: text("currency_code").notNull().default("SDG"),
+    currencyScale: integer("currency_scale").notNull().default(2),
+    invoicePrefix: text("invoice_prefix").notNull().default("INV"),
+    receiptPrefix: text("receipt_prefix").notNull().default("RCT"),
+    updatedAt: text("updated_at").notNull(),
+    updatedByUserId: text("updated_by_user_id").notNull(),
+}, (table) => [
+    check("finance_currency_scale_check", sql`${table.currencyScale} BETWEEN 0 AND 4`),
+]);
+
+export const feeCategories = sqliteTable("fee_categories", {
+    id: text("id").primaryKey(),
+    name: text("name").notNull().unique(),
+    description: text("description"),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+});
+
+export const feeStructures = sqliteTable("fee_structures", {
+    id: text("id").primaryKey(),
+    academicYearId: text("academic_year_id").notNull().references(() => academicYears.id),
+    classId: text("class_id").references(() => schoolClases.id),
+    categoryId: text("category_id").notNull().references(() => feeCategories.id),
+    name: text("name").notNull(),
+    amount: integer("amount").notNull(),
+    frequency: text("frequency").notNull().default("one_time"),
+    term: text("term"),
+    dueDate: text("due_date"),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+}, (table) => [
+    check("fee_structure_amount_positive", sql`${table.amount} > 0`),
+    check("fee_structure_frequency_check", sql`${table.frequency} IN ('one_time','term','monthly','yearly')`),
+    index("fee_structures_year_class_idx").on(table.academicYearId, table.classId),
+]);
+
+export const studentInvoices = sqliteTable("student_invoices", {
+    id: text("id").primaryKey(),
+    invoiceNumber: text("invoice_number").notNull().unique(),
+    enrollmentId: text("enrollment_id").notNull().references(() => studentEnrollments.id),
+    academicYearId: text("academic_year_id").notNull().references(() => academicYears.id),
+    feeStructureId: text("fee_structure_id").references(() => feeStructures.id),
+    issueDate: text("issue_date").notNull(),
+    dueDate: text("due_date"),
+    status: text("status").notNull().default("draft"),
+    subtotal: integer("subtotal").notNull(),
+    discountTotal: integer("discount_total").notNull().default(0),
+    total: integer("total").notNull(),
+    currencyCode: text("currency_code").notNull(),
+    notes: text("notes"),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+    issuedAt: text("issued_at"),
+    voidedAt: text("voided_at"),
+    voidedByUserId: text("voided_by_user_id"),
+    voidReason: text("void_reason"),
+}, (table) => [
+    check("student_invoice_amounts_check", sql`${table.subtotal} >= 0 AND ${table.discountTotal} >= 0 AND ${table.total} >= 0 AND ${table.discountTotal} <= ${table.subtotal} AND ${table.total} = ${table.subtotal} - ${table.discountTotal}`),
+    check("student_invoice_status_check", sql`${table.status} IN ('draft','issued','void')`),
+    unique("student_invoice_fee_enrollment_unique").on(table.feeStructureId, table.enrollmentId),
+    index("student_invoices_enrollment_idx").on(table.enrollmentId, table.academicYearId),
+    index("student_invoices_status_due_idx").on(table.status, table.dueDate),
+]);
+
+export const studentInvoiceItems = sqliteTable("student_invoice_items", {
+    id: text("id").primaryKey(),
+    invoiceId: text("invoice_id").notNull().references(() => studentInvoices.id, { onDelete: "cascade" }),
+    categoryId: text("category_id").references(() => feeCategories.id, { onDelete: "set null" }),
+    description: text("description").notNull(),
+    quantity: integer("quantity").notNull().default(1),
+    unitAmount: integer("unit_amount").notNull(),
+    discountAmount: integer("discount_amount").notNull().default(0),
+    lineTotal: integer("line_total").notNull(),
+}, (table) => [
+    check("student_invoice_item_amounts_check", sql`${table.quantity} > 0 AND ${table.unitAmount} >= 0 AND ${table.discountAmount} >= 0 AND ${table.lineTotal} >= 0 AND ${table.discountAmount} <= (${table.quantity} * ${table.unitAmount}) AND ${table.lineTotal} = (${table.quantity} * ${table.unitAmount}) - ${table.discountAmount}`),
+    index("student_invoice_items_invoice_idx").on(table.invoiceId),
+]);
+
+export const financialAccounts = sqliteTable("financial_accounts", {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    accountType: text("account_type").notNull(),
+    openingBalance: integer("opening_balance").notNull().default(0),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+}, (table) => [
+    check("financial_account_type_check", sql`${table.accountType} IN ('cash','bank','mobile_wallet')`),
+    check("financial_account_opening_balance_check", sql`${table.openingBalance} >= 0`),
+]);
+
+export const studentPayments = sqliteTable("student_payments", {
+    id: text("id").primaryKey(),
+    receiptNumber: text("receipt_number").notNull().unique(),
+    enrollmentId: text("enrollment_id").notNull().references(() => studentEnrollments.id),
+    amount: integer("amount").notNull(),
+    paidAt: text("paid_at").notNull(),
+    paymentMethod: text("payment_method").notNull(),
+    accountId: text("account_id").notNull().references(() => financialAccounts.id),
+    reference: text("reference"),
+    status: text("status").notNull().default("posted"),
+    notes: text("notes"),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+    voidedAt: text("voided_at"),
+    voidedByUserId: text("voided_by_user_id"),
+    voidReason: text("void_reason"),
+}, (table) => [
+    check("student_payment_amount_positive", sql`${table.amount} > 0`),
+    check("student_payment_status_check", sql`${table.status} IN ('posted','void')`),
+    index("student_payments_enrollment_date_idx").on(table.enrollmentId, table.paidAt),
+]);
+
+export const paymentAllocations = sqliteTable("payment_allocations", {
+    id: text("id").primaryKey(),
+    paymentId: text("payment_id").notNull().references(() => studentPayments.id),
+    invoiceId: text("invoice_id").notNull().references(() => studentInvoices.id),
+    amount: integer("amount").notNull(),
+}, (table) => [
+    check("payment_allocation_amount_positive", sql`${table.amount} > 0`),
+    unique("payment_allocation_payment_invoice_unique").on(table.paymentId, table.invoiceId),
+    index("payment_allocations_invoice_idx").on(table.invoiceId),
+]);
+
+export const staffSalaryStructures = sqliteTable("staff_salary_structures", {
+    id: text("id").primaryKey(),
+    staffUserId: text("staff_user_id").notNull().references(() => staffProfiles.userId),
+    effectiveFrom: text("effective_from").notNull(),
+    effectiveTo: text("effective_to"),
+    basicSalary: integer("basic_salary").notNull(),
+    currencyCode: text("currency_code").notNull(),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    notes: text("notes"),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+}, (table) => [
+    check("staff_salary_basic_positive", sql`${table.basicSalary} >= 0`),
+    index("staff_salary_staff_effective_idx").on(table.staffUserId, table.effectiveFrom, table.effectiveTo),
+]);
+
+export const staffSalaryComponents = sqliteTable("staff_salary_components", {
+    id: text("id").primaryKey(),
+    salaryStructureId: text("salary_structure_id").notNull().references(() => staffSalaryStructures.id, { onDelete: "cascade" }),
+    componentType: text("component_type").notNull(),
+    name: text("name").notNull(),
+    amount: integer("amount").notNull(),
+}, (table) => [
+    check("staff_salary_component_type_check", sql`${table.componentType} IN ('allowance','deduction')`),
+    check("staff_salary_component_amount_positive", sql`${table.amount} >= 0`),
+    index("staff_salary_components_structure_idx").on(table.salaryStructureId),
+]);
+
+export const payrollPeriods = sqliteTable("payroll_periods", {
+    id: text("id").primaryKey(),
+    periodYear: integer("period_year").notNull(),
+    periodMonth: integer("period_month").notNull(),
+    status: text("status").notNull().default("draft"),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+    approvedAt: text("approved_at"),
+    approvedByUserId: text("approved_by_user_id"),
+    closedAt: text("closed_at"),
+    closedByUserId: text("closed_by_user_id"),
+}, (table) => [
+    check("payroll_period_month_check", sql`${table.periodMonth} BETWEEN 1 AND 12`),
+    check("payroll_period_year_check", sql`${table.periodYear} BETWEEN 2000 AND 2200`),
+    check("payroll_period_status_check", sql`${table.status} IN ('draft','approved','closed')`),
+    unique("payroll_period_year_month_unique").on(table.periodYear, table.periodMonth),
+]);
+
+export const payrollItems = sqliteTable("payroll_items", {
+    id: text("id").primaryKey(),
+    periodId: text("period_id").notNull().references(() => payrollPeriods.id, { onDelete: "cascade" }),
+    staffUserId: text("staff_user_id").notNull().references(() => staffProfiles.userId),
+    basicSalary: integer("basic_salary").notNull(),
+    allowancesTotal: integer("allowances_total").notNull().default(0),
+    deductionsTotal: integer("deductions_total").notNull().default(0),
+    advanceDeduction: integer("advance_deduction").notNull().default(0),
+    netSalary: integer("net_salary").notNull(),
+    currencyCode: text("currency_code").notNull(),
+    componentsSnapshot: text("components_snapshot").notNull().default("[]"),
+    status: text("status").notNull().default("draft"),
+    createdAt: text("created_at").notNull(),
+}, (table) => [
+    check("payroll_item_amounts_check", sql`${table.basicSalary} >= 0 AND ${table.allowancesTotal} >= 0 AND ${table.deductionsTotal} >= 0 AND ${table.advanceDeduction} >= 0 AND ${table.netSalary} >= 0 AND ${table.netSalary} = ${table.basicSalary} + ${table.allowancesTotal} - ${table.deductionsTotal} - ${table.advanceDeduction}`),
+    check("payroll_item_status_check", sql`${table.status} IN ('draft','approved')`),
+    unique("payroll_period_staff_unique").on(table.periodId, table.staffUserId),
+]);
+
+
+export const payrollPayments = sqliteTable("payroll_payments", {
+    id: text("id").primaryKey(),
+    payrollItemId: text("payroll_item_id").notNull().references(() => payrollItems.id),
+    amount: integer("amount").notNull(),
+    paidAt: text("paid_at").notNull(),
+    paymentMethod: text("payment_method").notNull(),
+    accountId: text("account_id").notNull().references(() => financialAccounts.id),
+    reference: text("reference"),
+    status: text("status").notNull().default("posted"),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+    voidedAt: text("voided_at"),
+    voidedByUserId: text("voided_by_user_id"),
+    voidReason: text("void_reason"),
+}, (table) => [
+    check("payroll_payment_amount_positive", sql`${table.amount} > 0`),
+    check("payroll_payment_status_check", sql`${table.status} IN ('posted','void')`),
+    index("payroll_payments_item_date_idx").on(table.payrollItemId, table.paidAt),
+]);
+
+
+export const payrollItemAdjustments = sqliteTable("payroll_item_adjustments", {
+    id: text("id").primaryKey(),
+    payrollItemId: text("payroll_item_id").notNull().references(() => payrollItems.id, { onDelete: "cascade" }),
+    adjustmentType: text("adjustment_type").notNull(),
+    description: text("description").notNull(),
+    amount: integer("amount").notNull(),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+}, (table) => [
+    check("payroll_item_adjustment_type_check", sql`${table.adjustmentType} IN ('allowance','deduction')`),
+    check("payroll_item_adjustment_amount_positive", sql`${table.amount} > 0`),
+    index("payroll_item_adjustments_item_idx").on(table.payrollItemId),
+]);
+
+export const staffAdvances = sqliteTable("staff_advances", {
+    id: text("id").primaryKey(),
+    staffUserId: text("staff_user_id").notNull().references(() => staffProfiles.userId),
+    amount: integer("amount").notNull(),
+    issuedAt: text("issued_at").notNull(),
+    purpose: text("purpose"),
+    accountId: text("account_id").notNull().references(() => financialAccounts.id),
+    status: text("status").notNull().default("open"),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+}, (table) => [
+    check("staff_advance_amount_positive", sql`${table.amount} > 0`),
+    check("staff_advance_status_check", sql`${table.status} IN ('open','settled','void')`),
+    index("staff_advances_staff_status_idx").on(table.staffUserId, table.status),
+]);
+
+export const staffAdvanceRepayments = sqliteTable("staff_advance_repayments", {
+    id: text("id").primaryKey(),
+    advanceId: text("advance_id").notNull().references(() => staffAdvances.id),
+    payrollItemId: text("payroll_item_id").notNull().references(() => payrollItems.id),
+    amount: integer("amount").notNull(),
+    createdAt: text("created_at").notNull(),
+}, (table) => [
+    check("staff_advance_repayment_amount_positive", sql`${table.amount} > 0`),
+    unique("staff_advance_payroll_item_unique").on(table.advanceId, table.payrollItemId),
+]);
+
+export const expenseCategories = sqliteTable("expense_categories", {
+    id: text("id").primaryKey(),
+    name: text("name").notNull().unique(),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+});
+
+export const schoolExpenses = sqliteTable("school_expenses", {
+    id: text("id").primaryKey(),
+    categoryId: text("category_id").notNull().references(() => expenseCategories.id),
+    description: text("description").notNull(),
+    amount: integer("amount").notNull(),
+    expenseDate: text("expense_date").notNull(),
+    paymentMethod: text("payment_method").notNull(),
+    accountId: text("account_id").notNull().references(() => financialAccounts.id),
+    reference: text("reference"),
+    status: text("status").notNull().default("posted"),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+    voidedAt: text("voided_at"),
+    voidedByUserId: text("voided_by_user_id"),
+    voidReason: text("void_reason"),
+}, (table) => [
+    check("school_expense_amount_positive", sql`${table.amount} > 0`),
+    check("school_expense_status_check", sql`${table.status} IN ('posted','void')`),
+    index("school_expenses_date_idx").on(table.expenseDate),
+]);
+
+export const otherIncome = sqliteTable("other_income", {
+    id: text("id").primaryKey(),
+    title: text("title").notNull(),
+    description: text("description"),
+    amount: integer("amount").notNull(),
+    receivedAt: text("received_at").notNull(),
+    paymentMethod: text("payment_method").notNull(),
+    accountId: text("account_id").notNull().references(() => financialAccounts.id),
+    reference: text("reference"),
+    status: text("status").notNull().default("posted"),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+    voidedAt: text("voided_at"),
+    voidedByUserId: text("voided_by_user_id"),
+    voidReason: text("void_reason"),
+}, (table) => [
+    check("other_income_amount_positive", sql`${table.amount} > 0`),
+    check("other_income_status_check", sql`${table.status} IN ('posted','void')`),
+    index("other_income_date_idx").on(table.receivedAt),
+]);
+
+export const financialTransactions = sqliteTable("financial_transactions", {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull().references(() => financialAccounts.id),
+    sourceType: text("source_type").notNull(),
+    sourceId: text("source_id").notNull(),
+    direction: text("direction").notNull(),
+    amount: integer("amount").notNull(),
+    transactionDate: text("transaction_date").notNull(),
+    paymentMethod: text("payment_method").notNull(),
+    reference: text("reference"),
+    status: text("status").notNull().default("posted"),
+    reversalOfId: text("reversal_of_id"),
+    createdAt: text("created_at").notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+}, (table) => [
+    check("financial_transaction_direction_check", sql`${table.direction} IN ('inflow','outflow')`),
+    check("financial_transaction_amount_positive", sql`${table.amount} > 0`),
+    check("financial_transaction_status_check", sql`${table.status} IN ('posted','reversed')`),
+    unique("financial_transaction_source_unique").on(table.sourceType, table.sourceId),
+    unique("financial_transaction_reversal_unique").on(table.reversalOfId),
+    index("financial_transactions_date_account_idx").on(table.transactionDate, table.accountId),
+]);
+
+export const financialAuditLogs = sqliteTable("financial_audit_logs", {
+    id: text("id").primaryKey(),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id").notNull(),
+    action: text("action").notNull(),
+    details: text("details"),
+    actorUserId: text("actor_user_id").notNull(),
+    createdAt: text("created_at").notNull(),
+}, (table) => [
+    index("financial_audit_entity_idx").on(table.entityType, table.entityId),
+    index("financial_audit_created_idx").on(table.createdAt),
+]);
+
 // =========================
 // RELATIONS
 // =========================

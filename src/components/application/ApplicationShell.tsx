@@ -7,8 +7,8 @@ import type { Role } from "@/auth/permissions"
 type Props = { children: React.ReactNode; role: Role | null }
 
 const PUBLIC_ROUTES = new Set([
-  "/", "/login", "/register", "/forgot-password",
-  "/reset-password", "/change-password",
+  "/", "/login", "/register", "/startup", "/server-management",
+  "/forgot-password", "/reset-password", "/change-password",
 ])
 
 export default function ApplicationShell({ children, role }: Props) {

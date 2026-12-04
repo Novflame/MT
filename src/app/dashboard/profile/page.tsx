@@ -18,7 +18,8 @@ export default async function DashboardProfilePage() {
 
     if (
         session.user.schoolRole !== "principal" &&
-        session.user.schoolRole !== "deputy"
+        session.user.schoolRole !== "deputy" &&
+        session.user.schoolRole !== "accountant"
     ) {
         redirect("/")
     }

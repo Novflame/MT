@@ -474,6 +474,10 @@ export default function ManageUserForm({
                             Teacher
                         </option>
 
+                        <option value="accountant">
+                            Accountant
+                        </option>
+
                     </select>
 
                 </div>

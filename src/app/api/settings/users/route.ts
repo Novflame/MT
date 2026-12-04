@@ -359,6 +359,7 @@ export async function GET() {
             "teacher",
             "head_of_class",
             "head_of_department",
+            "accountant",
           ]),
         ),
       )

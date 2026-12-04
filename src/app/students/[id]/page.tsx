@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm"
+import { and, desc, eq, inArray } from "drizzle-orm"
 
 import { requirePermission } from "@/auth/session"
 import { getSchoolDB } from "@/db"
@@ -9,6 +9,9 @@ import {
     teacherAssignments,
     classHeads,
     departmentHeads,
+    studentInvoices,
+    studentPayments,
+    paymentAllocations,
 } from "@/db/schema"
 import { canViewStudent } from "@/auth/authorization"
 import type { Role } from "@/auth/permissions"
@@ -79,6 +82,46 @@ export default async function StudentProfilePage({
             assignments.some((assignment) => assignment.academicYearId === enrollment.academicYearId) &&
             requiredSubjects.some((required) => required.academicYearId === enrollment.academicYearId && required.classId === enrollment.classId && allowedSubjectIds!.has(required.subjectId))
         )
+    }
+
+    // Financial information is restricted to school leadership and finance staff.
+    // It is read-only here; all payment writes remain in the Finance module.
+    let financialReport: {
+        currencyCode: string;
+        currencyScale: number;
+        invoices: { id: string; invoiceNumber: string; issueDate: string; total: number; paid: number; balance: number; status: string }[];
+        payments: { id: string; receiptNumber: string; paidAt: string; amount: number; paymentMethod: string; status: string }[];
+        totalInvoiced: number;
+        totalPaid: number;
+        balance: number;
+    } | null = null;
+
+    if (["principal", "deputy", "accountant"].includes(role)) {
+        const enrollmentIds = student.enrollments.map((enrollment) => enrollment.id);
+        const [financeConfig, invoiceRows, paymentRows] = await Promise.all([
+            db.query.financeSettings.findFirst(),
+            enrollmentIds.length ? db.select().from(studentInvoices).where(inArray(studentInvoices.enrollmentId, enrollmentIds)).orderBy(desc(studentInvoices.issueDate)) : Promise.resolve([]),
+            enrollmentIds.length ? db.select().from(studentPayments).where(inArray(studentPayments.enrollmentId, enrollmentIds)).orderBy(desc(studentPayments.paidAt)) : Promise.resolve([]),
+        ]);
+        const allocationRows = invoiceRows.length
+            ? await db.select({ invoiceId: paymentAllocations.invoiceId, amount: paymentAllocations.amount })
+                .from(paymentAllocations)
+                .innerJoin(studentPayments, eq(paymentAllocations.paymentId, studentPayments.id))
+                .where(and(inArray(paymentAllocations.invoiceId, invoiceRows.map((invoice) => invoice.id)), eq(studentPayments.status, "posted")))
+            : [];
+        const reportInvoices = invoiceRows.filter((invoice) => invoice.status !== "draft").map((invoice) => {
+            const paid = allocationRows.filter((row) => row.invoiceId === invoice.id).reduce((sum, row) => sum + Number(row.amount), 0);
+            return { id: invoice.id, invoiceNumber: invoice.invoiceNumber, issueDate: invoice.issueDate, total: invoice.total, paid, balance: invoice.status === "void" ? 0 : Math.max(0, invoice.total - paid), status: invoice.status };
+        });
+        financialReport = {
+            currencyCode: financeConfig?.currencyCode ?? "SDG",
+            currencyScale: financeConfig?.currencyScale ?? 2,
+            invoices: reportInvoices,
+            payments: paymentRows.filter((payment) => payment.status === "posted").map((payment) => ({ id: payment.id, receiptNumber: payment.receiptNumber, paidAt: payment.paidAt, amount: payment.amount, paymentMethod: payment.paymentMethod, status: payment.status })),
+            totalInvoiced: reportInvoices.filter((invoice) => invoice.status === "issued").reduce((sum, invoice) => sum + invoice.total, 0),
+            totalPaid: paymentRows.filter((payment) => payment.status === "posted").reduce((sum, payment) => sum + payment.amount, 0),
+            balance: reportInvoices.reduce((sum, invoice) => sum + invoice.balance, 0),
+        };
     }
 
     /*
@@ -516,12 +559,13 @@ export default async function StudentProfilePage({
     enrollments,
 
     promotion: [],
+    financial: financialReport,
 
     timeline,
 }
 
     return (
-        <main className="min-h-dvh bg-slate-950 px-4 py-6 text-white sm:px-8">
+        <main className="min-h-dvh bg-slate-50 px-4 py-6 text-slate-900 dark:bg-slate-950 dark:text-slate-100 sm:px-8">
             <div className="mx-auto w-full max-w-7xl">
                 <StudentProfile
                     profile={profile}

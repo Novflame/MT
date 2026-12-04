@@ -1,7 +1,7 @@
 
 "use client"
 
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { Pencil } from "lucide-react"
@@ -69,6 +69,45 @@ type Props = {
     user: StaffUser
     profile: StaffProfileData | null
     roleAssignment?: RoleAssignment
+}
+
+type SalaryPayment = {
+    id: string
+    amount: number
+    paidAt: string
+    paymentMethod: string
+    reference?: string | null
+}
+
+type SalaryItem = {
+    id: string
+    year: number | null
+    month: number | null
+    basicSalary: number
+    allowances: number
+    deductions: number
+    due: number
+    paid: number
+    payments: SalaryPayment[]
+}
+
+type SalaryAdvance = {
+    id: string
+    purpose?: string | null
+    issuedAt: string
+    balance: number
+}
+
+type SalaryReport = {
+    currencyCode?: string
+    currencyScale?: number
+    summary: {
+        totalDue: number
+        totalPaid: number
+        outstanding: number
+    }
+    salaryItems: SalaryItem[]
+    advances: SalaryAdvance[]
 }
 
 function displayValue(
@@ -623,6 +662,43 @@ export default function StaffProfile({
     const { locale, direction } = useLanguage()
 
     const labels = getLabels(locale)
+    const [salaryReport, setSalaryReport] = useState<SalaryReport | null>(null)
+    const [salaryReportError, setSalaryReportError] = useState("")
+
+    useEffect(() => {
+        let active = true
+        fetch(`/api/finance/staff/${encodeURIComponent(user.id)}`, { cache: "no-store" })
+            .then(async (response) => {
+                const result = await response.json().catch(() => ({}))
+                if (!response.ok) throw new Error(result.error || "Unable to load salary report")
+                return result
+            })
+            .then((result) => { if (active) setSalaryReport(result) })
+            .catch((error) => { if (active) setSalaryReportError(error instanceof Error ? error.message : "Unable to load salary report") })
+        return () => { active = false }
+    }, [user.id])
+
+    const salaryText = locale === "ar" ? {
+        title: "التقرير المالي والمرتبات", due: "إجمالي المستحق", paid: "إجمالي المدفوع", balance: "المتبقي",
+        history: "سجل المرتبات", month: "الفترة", basic: "الراتب الأساسي", allowances: "البدلات",
+        deductions: "الاستقطاعات", amountDue: "المستحق", amountPaid: "المدفوع", advances: "السلف",
+        noData: "لا توجد سجلات مرتبات حتى الآن", print: "طباعة كشف المرتب", paymentHistory: "سجل الدفعات",
+    } : locale === "fr" ? {
+        title: "Rapport financier et salaires", due: "Total dû", paid: "Total payé", balance: "Solde",
+        history: "Historique des salaires", month: "Période", basic: "Salaire de base", allowances: "Indemnités",
+        deductions: "Retenues", amountDue: "Dû", amountPaid: "Payé", advances: "Avances",
+        noData: "Aucun salaire enregistré", print: "Imprimer le relevé de salaire", paymentHistory: "Historique des paiements",
+    } : {
+        title: "Financial and salary report", due: "Total due", paid: "Total paid", balance: "Outstanding",
+        history: "Salary history", month: "Period", basic: "Basic salary", allowances: "Allowances",
+        deductions: "Deductions", amountDue: "Due", amountPaid: "Paid", advances: "Advances",
+        noData: "No salary records yet", print: "Print salary statement", paymentHistory: "Payment history",
+    }
+    const salaryMoney = (amount: number) => {
+        const scale = Number(salaryReport?.currencyScale ?? 2)
+        const currency = salaryReport?.currencyCode ?? "SDG"
+        return new Intl.NumberFormat(locale === "ar" ? "ar" : locale === "fr" ? "fr-FR" : "en", { minimumFractionDigits: scale, maximumFractionDigits: scale }).format((Number(amount) || 0) / (10 ** scale)) + ` ${currency}`
+    }
 
     const name = displayValue(
         user.name,
@@ -872,6 +948,30 @@ export default function StaffProfile({
                     notProvided={labels.notProvided}
                 />
             </Section>
+
+            {salaryReport && (
+                <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6" aria-labelledby="staff-financial-report">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h2 id="staff-financial-report" className="text-lg font-bold text-slate-900 dark:text-white">{salaryText.title}</h2>
+                        <button type="button" onClick={() => window.print()} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">{salaryText.print}</button>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                        {[[salaryText.due, salaryReport.summary.totalDue], [salaryText.paid, salaryReport.summary.totalPaid], [salaryText.balance, salaryReport.summary.outstanding]].map(([label, amount]) => (
+                            <div key={String(label)} className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><p className="text-sm text-slate-500 dark:text-slate-400">{label}</p><p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{salaryMoney(Number(amount))}</p></div>
+                        ))}
+                    </div>
+                    <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                        <table className="w-full min-w-[680px] text-sm"><thead className="bg-slate-50 text-slate-500 dark:bg-slate-800 dark:text-slate-300"><tr><th className="p-3 text-start">{salaryText.month}</th><th className="p-3 text-end">{salaryText.basic}</th><th className="p-3 text-end">{salaryText.allowances}</th><th className="p-3 text-end">{salaryText.deductions}</th><th className="p-3 text-end">{salaryText.amountDue}</th><th className="p-3 text-end">{salaryText.amountPaid}</th></tr></thead><tbody>{salaryReport.salaryItems.map((item) => <tr key={item.id} className="border-t border-slate-200 dark:border-slate-800"><td className="p-3">{item.year}-{String(item.month).padStart(2, "0")}</td><td className="p-3 text-end">{salaryMoney(item.basicSalary)}</td><td className="p-3 text-end">{salaryMoney(item.allowances)}</td><td className="p-3 text-end">{salaryMoney(item.deductions)}</td><td className="p-3 text-end font-semibold">{salaryMoney(item.due)}</td><td className="p-3 text-end">{salaryMoney(item.paid)}</td></tr>)}</tbody></table>
+                        {!salaryReport.salaryItems.length && <p className="p-4 text-center text-sm text-slate-500">{salaryText.noData}</p>}
+                    </div>
+                    <div className="space-y-2">
+                        <h3 className="font-semibold text-slate-900 dark:text-white">{salaryText.paymentHistory}</h3>
+                        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800"><table className="w-full min-w-[520px] text-sm"><thead className="bg-slate-50 dark:bg-slate-800"><tr><th className="p-3 text-start">{locale === "ar" ? "رقم الإيصال" : locale === "fr" ? "N° du reçu" : "Receipt"}</th><th className="p-3 text-start">{locale === "ar" ? "التاريخ" : locale === "fr" ? "Date" : "Date"}</th><th className="p-3 text-start">{locale === "ar" ? "طريقة الدفع" : locale === "fr" ? "Mode de paiement" : "Method"}</th><th className="p-3 text-end">{locale === "ar" ? "المبلغ" : locale === "fr" ? "Montant" : "Amount"}</th></tr></thead><tbody>{salaryReport.salaryItems.flatMap((item) => item.payments.map((payment) => ({ ...payment, period: `${item.year}-${String(item.month).padStart(2, "0")}` }))).map((payment) => <tr key={payment.id} className="border-t border-slate-200 dark:border-slate-800"><td className="p-3">{payment.reference || "—"}</td><td className="p-3">{payment.paidAt}</td><td className="p-3">{payment.paymentMethod}</td><td className="p-3 text-end font-semibold">{salaryMoney(payment.amount)}</td></tr>)}</tbody></table></div>
+                    </div>
+                    {salaryReport.advances?.length > 0 && <div><h3 className="mb-2 font-semibold text-slate-900 dark:text-white">{salaryText.advances}</h3><div className="space-y-2">{salaryReport.advances.map((advance) => <div key={advance.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800"><span>{advance.purpose || advance.issuedAt}</span><span className="font-semibold">{salaryMoney(advance.balance)}</span></div>)}</div></div>}
+                </section>
+            )}
+            {salaryReportError && user.id && <p className="text-xs text-slate-400" role="status">{salaryReportError}</p>}
 
             <AssignmentSection
                 assignment={roleAssignment}

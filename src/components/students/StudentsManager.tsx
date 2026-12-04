@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useLanguage } from "@/components/providers/LanguageProvider";
+import { studentsUiTranslations } from "@/lib/i18n/translations";
 import StudentImport from "./StudentImport"
 type SchoolClass = {
   id: string;
@@ -30,6 +32,9 @@ type Props = {
 };
 
 export default function StudentsManager({ classes, students, academicYearName }: Props) {
+  const { locale, direction } = useLanguage();
+  const studentLabels = studentsUiTranslations[locale] as unknown as Record<string, string>;
+  const tx = (label: string) => studentLabels[label] ?? label;
   const gradeOneClass = classes.find(
     (schoolClass) => schoolClass.gradeLevel === 1 && schoolClass.name.trim().toLowerCase() === "ola",
   );
@@ -105,67 +110,67 @@ const [showImport, setShowImport] = useState(false);
 
   function validateCreateForm() {
     if (!admissionNumber.trim()) {
-      alert("Admission number is required.");
+      alert(tx("Admission number is required."));
       return false;
     }
 
     if (!firstName.trim()) {
-      alert("First name is required.");
+      alert(tx("First name is required."));
       return false;
     }
 
     if (!middleName.trim()) {
-      alert("Middle name is required.");
+      alert(tx("Middle name is required."));
       return false;
     }
 
     if (!lastName.trim()) {
-      alert("Last name is required.");
+      alert(tx("Last name is required."));
       return false;
     }
 
     if (!dateOfBirth) {
-      alert("Date of birth is required.");
+      alert(tx("Date of birth is required."));
       return false;
     }
 
     if (!gender.trim()) {
-      alert("Gender is required.");
+      alert(tx("Gender is required."));
       return false;
     }
 
     if (!nationality.trim()) {
-      alert("Nationality is required.");
+      alert(tx("Nationality is required."));
       return false;
     }
 
     if (!phone.trim()) {
-      alert("Student phone is required.");
+      alert(tx("Student phone is required."));
       return false;
     }
 
     if (!address.trim()) {
-      alert("Address is required.");
+      alert(tx("Address is required."));
       return false;
     }
 
     if (!city.trim()) {
-      alert("City is required.");
+      alert(tx("City is required."));
       return false;
     }
 
     if (!parentName.trim()) {
-      alert("Parent name is required.");
+      alert(tx("Parent name is required."));
       return false;
     }
 
     if (!parentPhone.trim()) {
-      alert("Parent phone is required.");
+      alert(tx("Parent phone is required."));
       return false;
     }
 
     if (!classId) {
-      alert("Please select a class.");
+      alert(tx("Please select a class."));
       return false;
     }
 
@@ -403,22 +408,22 @@ const [showImport, setShowImport] = useState(false);
     }
 
     if (!firstName.trim()) {
-      alert("First name is required.");
+      alert(tx("First name is required."));
       return;
     }
 
     if (!middleName.trim()) {
-      alert("Middle name is required.");
+      alert(tx("Middle name is required."));
       return;
     }
 
     if (!lastName.trim()) {
-      alert("Last name is required.");
+      alert(tx("Last name is required."));
       return;
     }
 
     if (!classId) {
-      alert("Please select a class.");
+      alert(tx("Please select a class."));
       return;
     }
 
@@ -514,20 +519,20 @@ const [showImport, setShowImport] = useState(false);
   });
 
   return (
-    <section className="space-y-6">
+    <section dir={direction} className="space-y-6">
       {/* ================================= */}
       {/* Header */}
       {/* ================================= */}
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Students</h2>
+          <h2 className="text-xl font-bold text-slate-900">{tx('Students')}</h2>
 
           <p className="mt-1 text-sm text-slate-500">
-            {students.length} {students.length === 1 ? "student" : "students"} registered
+            {students.length} {students.length === 1 ? tx("student") : tx("students")} {tx("registered")}
           </p>
           <p className="mt-2 inline-flex items-center rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-            Active academic year: {academicYearName}
+            {tx("Active academic year:")} {academicYearName}
           </p>
         </div>
 
@@ -545,7 +550,7 @@ const [showImport, setShowImport] = useState(false);
             onClick={() => openCreateForm(gradeOneClass?.id ?? "", true)}
             className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 sm:w-auto"
           >
-            New Grade 1 Admission
+            {tx('New Grade 1 Admission')}
           </button>
 
           <button
@@ -554,9 +559,9 @@ const [showImport, setShowImport] = useState(false);
               setImportDefaultClassName(undefined);
               setShowImport(true);
             }}
-            className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 sm:w-auto"
+            className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 shadow-sm transition hover:bg-slate-50 dark:hover:bg-slate-800 sm:w-auto"
           >
-            Import CSV
+            {tx('Import CSV')}
           </button>
 
           <button
@@ -567,7 +572,7 @@ const [showImport, setShowImport] = useState(false);
             }}
             className="w-full rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 shadow-sm transition hover:bg-emerald-100 sm:w-auto"
           >
-            Grade 1 CSV
+            {tx('Grade 1 CSV')}
           </button>
         </div>
       </div>
@@ -576,7 +581,7 @@ const [showImport, setShowImport] = useState(false);
       {/* Search / Filter */}
       {/* ================================= */}
 
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row">
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm sm:flex-row">
         <div className="relative flex-1">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
             ⌕
@@ -585,17 +590,17 @@ const [showImport, setShowImport] = useState(false);
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search students..."
-            className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            placeholder={tx("Search students...")}
+            className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-2.5 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
           />
         </div>
 
         <select
           value={filterClassId}
           onChange={(e) => setFilterClassId(e.target.value)}
-          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100 sm:w-56"
+          className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm text-slate-700 dark:text-slate-300 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100 sm:w-56"
         >
-          <option value="">All classes</option>
+          <option value="">{tx('All classes')}</option>
 
           {classes.map((schoolClass) => (
             <option key={schoolClass.id} value={schoolClass.id}>
@@ -609,13 +614,13 @@ const [showImport, setShowImport] = useState(false);
       {/* Students */}
       {/* ================================= */}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
         {/* Desktop table */}
 
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50">
+              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50">
                 <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Student
                 </th>
@@ -625,11 +630,11 @@ const [showImport, setShowImport] = useState(false);
                 </th>
 
                 <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Class
+                  {tx('Class')}
                 </th>
 
                 <th className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Actions
+                  {tx('Actions')}
                 </th>
               </tr>
             </thead>
@@ -639,11 +644,11 @@ const [showImport, setShowImport] = useState(false);
                 <tr>
                   <td colSpan={4} className="px-5 py-12 text-center">
                     <p className="font-medium text-slate-700">
-                      No students found
+                      {tx('No students found')}
                     </p>
 
                     <p className="mt-1 text-sm text-slate-500">
-                      Try changing your search or filter.
+                      {tx('Try changing your search or filter.')}
                     </p>
                   </td>
                 </tr>
@@ -692,9 +697,9 @@ const [showImport, setShowImport] = useState(false);
                         <button
                           type="button"
                           onClick={() => startEdit(student)}
-                          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
+                          className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
                         >
-                          Edit
+                          {tx('Edit')}
                         </button>
 
                         <button
@@ -702,7 +707,7 @@ const [showImport, setShowImport] = useState(false);
                           onClick={() => deleteStudent(student.id)}
                           className="rounded-lg border border-red-100 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-600 transition hover:bg-red-100"
                         >
-                          Delete
+                          {tx('Delete')}
                         </button>
                       </div>
                     </td>
@@ -718,10 +723,10 @@ const [showImport, setShowImport] = useState(false);
         <div className="divide-y divide-slate-100 md:hidden">
           {filteredStudents.length === 0 ? (
             <div className="px-5 py-12 text-center">
-              <p className="font-medium text-slate-700">No students found</p>
+              <p className="font-medium text-slate-700">{tx('No students found')}</p>
 
               <p className="mt-1 text-sm text-slate-500">
-                Try changing your search or filter.
+                {tx('Try changing your search or filter.')}
               </p>
             </div>
           ) : (
@@ -754,7 +759,7 @@ const [showImport, setShowImport] = useState(false);
 
                       <div>
                         <p className="text-xs font-medium text-slate-400">
-                          Class
+                          {tx('Class')}
                         </p>
 
                         <span className="mt-0.5 inline-flex max-w-full whitespace-normal break-words rounded-full bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-600">
@@ -765,7 +770,7 @@ const [showImport, setShowImport] = useState(false);
 
                     <div className="mt-3">
                       <p className="text-xs font-medium text-slate-400">
-                        Parent phone
+                        {tx('Parent phone')}
                       </p>
 
                       <p className="mt-0.5 text-sm text-slate-700">
@@ -779,9 +784,9 @@ const [showImport, setShowImport] = useState(false);
                   <button
                     type="button"
                     onClick={() => startEdit(student)}
-                    className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
+                    className="flex-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
                   >
-                    Edit
+                    {tx('Edit')}
                   </button>
 
                   <button
@@ -789,7 +794,7 @@ const [showImport, setShowImport] = useState(false);
                     onClick={() => deleteStudent(student.id)}
                     className="flex-1 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-100"
                   >
-                    Delete
+                    {tx('Delete')}
                   </button>
                 </div>
               </div>
@@ -804,10 +809,10 @@ const [showImport, setShowImport] = useState(false);
 
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4">
-          <div className="flex max-h-[95vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-w-3xl sm:rounded-2xl">
+          <div className="flex max-h-[95vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white dark:bg-slate-900 shadow-2xl sm:max-w-3xl sm:rounded-2xl">
             {/* Modal header */}
 
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4 sm:px-6">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">
                   {editingId ? "Edit Student" : gradeOneAdmission ? "New Grade 1 Admission" : "Add Student"}
@@ -824,7 +829,7 @@ const [showImport, setShowImport] = useState(false);
                 type="button"
                 onClick={resetForm}
                 disabled={loading}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-xl text-slate-400 transition hover:bg-slate-100 dark:bg-slate-800 hover:text-slate-700"
               >
                 ×
               </button>
@@ -838,7 +843,7 @@ const [showImport, setShowImport] = useState(false);
 
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">
-                    Student Information
+                    {tx('Student Information')}
                   </h3>
 
                   <div className="mt-3 grid gap-4 sm:grid-cols-2">
@@ -897,13 +902,13 @@ const [showImport, setShowImport] = useState(false);
                             onChange={(e) => setGender(e.target.value)}
                             className={inputClass}
                           >
-                            <option value="">Select gender</option>
+                            <option value="">{tx('Select gender')}</option>
 
-                            <option value="male">Male</option>
+                            <option value="male">{tx('Male')}</option>
 
-                            <option value="female">Female</option>
+                            <option value="female">{tx('Female')}</option>
 
-                            <option value="other">Other</option>
+                            <option value="other">{tx('Other')}</option>
                           </select>
                         </Field>
 
@@ -979,7 +984,7 @@ const [showImport, setShowImport] = useState(false);
 
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">
-                    Enrollment
+                    {tx('Enrollment')}
                   </h3>
 
                   <div className="mt-3">
@@ -989,7 +994,7 @@ const [showImport, setShowImport] = useState(false);
                         onChange={(e) => setClassId(e.target.value)}
                         className={inputClass}
                       >
-                        <option value="">Select class</option>
+                        <option value="">{tx('Select class')}</option>
 
                         {classes.map((schoolClass) => (
                           <option key={schoolClass.id} value={schoolClass.id}>
@@ -1006,7 +1011,7 @@ const [showImport, setShowImport] = useState(false);
                 {!editingId && (
                   <div>
                     <h3 className="text-sm font-semibold text-slate-900">
-                      Parent Information
+                      {tx('Parent Information')}
                     </h3>
 
                     <div className="mt-3 grid gap-4 sm:grid-cols-2">
@@ -1049,14 +1054,14 @@ const [showImport, setShowImport] = useState(false);
 
             {/* Modal footer */}
 
-            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
               <button
                 type="button"
                 onClick={resetForm}
                 disabled={loading}
-                className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 sm:w-auto"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 sm:w-auto"
               >
-                Cancel
+                {tx('Cancel')}
               </button>
 
               <button
@@ -1084,11 +1089,11 @@ const [showImport, setShowImport] = useState(false);
 
       {showParentChoice && (
         <div className="fixed inset-0 z-60 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4">
-          <div className="w-full rounded-t-2xl bg-white p-5 shadow-2xl sm:max-w-lg sm:rounded-2xl sm:p-6">
+          <div className="w-full rounded-t-2xl bg-white dark:bg-slate-900 p-5 shadow-2xl sm:max-w-lg sm:rounded-2xl sm:p-6">
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
-                  Existing parent found
+                  {tx('Existing parent found')}
                 </h3>
 
                 <p className="mt-1 text-sm leading-5 text-slate-500">
@@ -1111,7 +1116,7 @@ const [showImport, setShowImport] = useState(false);
               {parentMatches.map((parent) => (
                 <div
                   key={parent.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-4"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 p-4"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-slate-900">
@@ -1129,7 +1134,7 @@ const [showImport, setShowImport] = useState(false);
                     disabled={loading}
                     className="shrink-0 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
                   >
-                    Link
+                    {tx('Link')}
                   </button>
                 </div>
               ))}
@@ -1140,9 +1145,9 @@ const [showImport, setShowImport] = useState(false);
                 type="button"
                 onClick={createNewParent}
                 disabled={loading}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 transition hover:bg-slate-50"
               >
-                Create New Parent
+                {tx('Create New Parent')}
               </button>
 
               <button
@@ -1151,7 +1156,7 @@ const [showImport, setShowImport] = useState(false);
                 disabled={loading}
                 className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
               >
-                Cancel
+                {tx('Cancel')}
               </button>
             </div>
           </div>
@@ -1188,7 +1193,7 @@ function Field({
 }) {
   return (
     <div className="space-y-1.5">
-      <label className="block text-sm font-medium text-slate-700">
+      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
         {label}
 
         {required && <span className="ml-1 text-blue-600">*</span>}
@@ -1204,4 +1209,4 @@ function Field({
 // =================================
 
 const inputClass =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
+  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500 dark:focus:ring-blue-950";

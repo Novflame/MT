@@ -7,6 +7,7 @@ import { centralDb } from "@/db/central";
 import { accountAuditLog, user } from "@/db/centeral-schema";
 
 export type ProvisionedSchoolRole =
+  | "accountant"
   | "deputy"
   | "head_of_class"
   | "head_of_department"
@@ -22,7 +23,7 @@ export type ProvisioningStage =
   | "activation"
   | "completed";
 
-const LEASE_DURATION_MS = 5 * 60 * 1000;
+const LEASE_DURATION_MS = 50 * 60 * 1000;
 
 const ALLOWED_TRANSITIONS: Record<ProvisioningStage, ProvisioningStage[]> = {
   account_creation: ["school_profile"],
