@@ -702,90 +702,361 @@ export default function TimetableClient({ role }: { role: string }) {
             {message}
           </div>
         )}
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="border-b border-slate-200 px-4 py-4 dark:border-slate-800">
-            <h2 className="font-bold">{tr("Weekly timetable", "الجدول الأسبوعي", "Emploi du temps hebdomadaire")}</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              {tr("Recurring lessons for the selected year and class.", "الحصص المتكررة للسنة والصف المحددين.", "Cours récurrents pour l’année et la classe sélectionnées.")}
-            </p>
+<section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold">
+                {tr("Class timetables", "جداول الفصول", "Emplois du temps des classes")}
+              </h2>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                {tr(
+                  "A separate weekly schedule for each class.",
+                  "جدول أسبوعي مستقل لكل فصل.",
+                  "Un emploi du temps hebdomadaire pour chaque classe."
+                )}
+              </p>
+            </div>
+
+            <span className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+              {classId
+                ? className
+                : tr("All classes", "جميع الفصول", "Toutes les classes")}
+            </span>
           </div>
+
           {weeklySlots.length === 0 ? (
-            <p className="p-5 text-sm text-slate-500">
-              {tr("No weekly lessons are registered for this selection.", "لا توجد حصص أسبوعية مسجلة لهذا الاختيار.", "Aucun cours hebdomadaire n’est enregistré pour cette sélection.")}
-            </p>
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900">
+              {tr(
+                "No weekly lessons are registered for this selection.",
+                "لا توجد حصص أسبوعية مسجلة لهذا الاختيار.",
+                "Aucun cours hebdomadaire n'est enregistré pour cette sélection."
+              )}
+            </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] text-sm">
-                <thead className="bg-slate-50 dark:bg-slate-950">
-                  <tr>
-                    <th className="p-3 text-start">{tr("Class", "الصف", "Classe")}</th>
-                    <th className="p-3 text-start">{tr("Day", "اليوم", "Jour")}</th>
-                    <th className="p-3 text-start">{tr("Period", "الحصة", "Cours")}</th>
-                    <th className="p-3 text-start">{tr("Subject", "المادة", "Matière")}</th>
-                    <th className="p-3 text-start">{tr("Teacher", "المعلم", "Enseignant")}</th>
-                    <th className="p-3 text-start">{tr("Time", "الوقت", "Heure")}</th>
-                    {isAdmin && <th className="p-3 text-start">{tr("Actions", "إجراءات", "Actions")}</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {weeklySlots
+            <div className="space-y-5">
+              {classes
+                .filter((schoolClass) =>
+                  classId ? schoolClass.id === classId : true
+                )
+                .slice()
+                .sort(
+                  (a, b) =>
+                    a.gradeLevel - b.gradeLevel ||
+                    a.name.localeCompare(b.name)
+                )
+                .map((schoolClass, index) => {
+                  const themes = [
+                    {
+                      border: "border-sky-200 dark:border-sky-900",
+                      header: "bg-sky-50 dark:bg-sky-950/40",
+                      accent: "bg-sky-500",
+                      badge: "bg-sky-100 text-sky-800 dark:bg-sky-900/70 dark:text-sky-200",
+                      subject: "text-sky-800 dark:text-sky-200",
+                    },
+                    {
+                      border: "border-violet-200 dark:border-violet-900",
+                      header: "bg-violet-50 dark:bg-violet-950/40",
+                      accent: "bg-violet-500",
+                      badge: "bg-violet-100 text-violet-800 dark:bg-violet-900/70 dark:text-violet-200",
+                      subject: "text-violet-800 dark:text-violet-200",
+                    },
+                    {
+                      border: "border-emerald-200 dark:border-emerald-900",
+                      header: "bg-emerald-50 dark:bg-emerald-950/40",
+                      accent: "bg-emerald-500",
+                      badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/70 dark:text-emerald-200",
+                      subject: "text-emerald-800 dark:text-emerald-200",
+                    },
+                    {
+                      border: "border-amber-200 dark:border-amber-900",
+                      header: "bg-amber-50 dark:bg-amber-950/40",
+                      accent: "bg-amber-500",
+                      badge: "bg-amber-100 text-amber-800 dark:bg-amber-900/70 dark:text-amber-200",
+                      subject: "text-amber-800 dark:text-amber-200",
+                    },
+                    {
+                      border: "border-rose-200 dark:border-rose-900",
+                      header: "bg-rose-50 dark:bg-rose-950/40",
+                      accent: "bg-rose-500",
+                      badge: "bg-rose-100 text-rose-800 dark:bg-rose-900/70 dark:text-rose-200",
+                      subject: "text-rose-800 dark:text-rose-200",
+                    },
+                    {
+                      border: "border-teal-200 dark:border-teal-900",
+                      header: "bg-teal-50 dark:bg-teal-950/40",
+                      accent: "bg-teal-500",
+                      badge: "bg-teal-100 text-teal-800 dark:bg-teal-900/70 dark:text-teal-200",
+                      subject: "text-teal-800 dark:text-teal-200",
+                    },
+                  ];
+
+                  const theme = themes[index % themes.length];
+
+                  const classRows = weeklySlots
+                    .filter(
+                      (row) => row.slot.classId === schoolClass.id
+                    )
                     .slice()
                     .sort(
                       (a, b) =>
                         a.slot.dayOfWeek - b.slot.dayOfWeek ||
-                        a.slot.periodNumber - b.slot.periodNumber,
-                    )
-                    .map((row) => (
-                      <tr
-                        key={row.slot.id}
-                        className="border-t border-slate-100 dark:border-slate-800"
+                        a.slot.startTime.localeCompare(b.slot.startTime) ||
+                        a.slot.periodNumber - b.slot.periodNumber
+                    );
+
+                  const dayNames =
+                    locale === "ar"
+                      ? [
+                          "الأحد",
+                          "الإثنين",
+                          "الثلاثاء",
+                          "الأربعاء",
+                          "الخميس",
+                          "الجمعة",
+                          "السبت",
+                        ]
+                      : locale === "fr"
+                        ? [
+                            "Dimanche",
+                            "Lundi",
+                            "Mardi",
+                            "Mercredi",
+                            "Jeudi",
+                            "Vendredi",
+                            "Samedi",
+                          ]
+                        : [
+                            "Sunday",
+                            "Monday",
+                            "Tuesday",
+                            "Wednesday",
+                            "Thursday",
+                            "Friday",
+                            "Saturday",
+                          ];
+
+                  return (
+                    <article
+                      key={schoolClass.id}
+                      className={`overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow duration-200 hover:shadow-md dark:bg-slate-900 ${theme.border}`}
+                    >
+                      {/* Class identity */}
+                      <header
+                        className={`flex flex-wrap items-center justify-between gap-3 border-b border-black/5 px-4 py-4 dark:border-white/10 sm:px-5 ${theme.header}`}
                       >
-                        <td className="p-3">{row.className}</td>
-                        <td className="p-3">
-                          {
-                            (locale === "ar"
-                              ? ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]
-                              : locale === "fr"
-                                ? ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"]
-                                : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"])[row.slot.dayOfWeek]
-                          }
-                        </td>
-                        <td className="p-3">{row.slot.periodNumber}</td>
-                        <td className="p-3">{row.subjectName}</td>
-                        <td className="p-3">
-                          {assignments.find(
-                            (a) => a.teacherId === row.slot.teacherId,
-                          )?.teacher?.name ?? row.slot.teacherId}
-                        </td>
-                        <td className="p-3">
-                          {row.slot.startTime}–{row.slot.endTime}
-                        </td>
-                        {isAdmin && (
-                          <td className="p-3">
-                            <div className="flex gap-2">
-                              <button
-                                className="text-xs font-semibold text-blue-700"
-                                onClick={() => editSlot(row)}
-                              >
-                                {tr("Edit", "تعديل", "Modifier")}
-                              </button>
-                              <button
-                                className="text-xs font-semibold text-red-600"
-                                onClick={() => void deleteSlot(row.slot.id)}
-                                disabled={busy}
-                              >
-                                {tr("Disable", "تعطيل", "Désactiver")}
-                              </button>
-                            </div>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`h-12 w-1.5 rounded-full ${theme.accent}`}
+                          />
+
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                              {tr(
+                                "Class timetable",
+                                "الجدول الدراسي للفصل",
+                                "Emploi du temps"
+                              )}
+                            </p>
+
+                            <h3 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">
+                              {schoolClass.name}
+                            </h3>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`rounded-lg px-3 py-2 text-xs font-bold ${theme.badge}`}
+                          >
+                            {tr("Grade", "الصف", "Niveau")}{" "}
+                            {schoolClass.gradeLevel}
+                          </span>
+
+                          <span className="rounded-lg border border-slate-200 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
+                            {classRows.length}{" "}
+                            {tr("Lessons", "حصص", "Cours")}
+                          </span>
+                        </div>
+                      </header>
+
+                      {classRows.length === 0 ? (
+                        <div className="px-5 py-9 text-center text-sm text-slate-500 dark:text-slate-400">
+                          {tr(
+                            "No lessons registered for this class.",
+                            "لا توجد حصص مسجلة لهذا الفصل.",
+                            "Aucun cours enregistré pour cette classe."
+                          )}
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="w-full min-w-[760px] text-sm">
+                            <thead className="bg-slate-50 text-xs font-bold text-slate-500 dark:bg-slate-950/70 dark:text-slate-400">
+                              <tr>
+                                <th className="w-[22%] px-4 py-3 text-start">
+                                  {tr(
+                                    "Day / Date",
+                                    "اليوم / التاريخ",
+                                    "Jour / Date"
+                                  )}
+                                </th>
+
+                                <th className="px-4 py-3 text-start">
+                                  {tr("Subject", "المادة", "Matière")}
+                                </th>
+
+                                <th className="w-[19%] px-4 py-3 text-start">
+                                  {tr("Time", "الزمن", "Horaire")}
+                                </th>
+
+                                <th className="px-4 py-3 text-start">
+                                  {tr("Teacher", "الأستاذ", "Enseignant")}
+                                </th>
+
+                                <th className="w-[9%] px-4 py-3 text-center">
+                                  {tr("Period", "الحصة", "Cours")}
+                                </th>
+
+                                {isAdmin && (
+                                  <th className="px-4 py-3 text-start">
+                                    {tr("Actions", "الإجراءات", "Actions")}
+                                  </th>
+                                )}
+                              </tr>
+                            </thead>
+
+                            <tbody>
+                              {classRows.map((row) => {
+                                const lessonDate = new Date(
+                                  `${date}T12:00:00`
+                                );
+
+                                lessonDate.setDate(
+                                  lessonDate.getDate() -
+                                    lessonDate.getDay() +
+                                    row.slot.dayOfWeek
+                                );
+
+                                const formattedDate =
+                                  lessonDate.toLocaleDateString(
+                                    locale === "ar"
+                                      ? "ar"
+                                      : locale === "fr"
+                                        ? "fr-FR"
+                                        : "en-US",
+                                    {
+                                      day: "numeric",
+                                      month: "short",
+                                    }
+                                  );
+
+                                const teacherName =
+                                  assignments.find(
+                                    (assignment) =>
+                                      assignment.classId ===
+                                        row.slot.classId &&
+                                      assignment.subjectId ===
+                                        row.slot.subjectId &&
+                                      assignment.teacherId ===
+                                        row.slot.teacherId
+                                  )?.teacher?.name ??
+                                  row.slot.teacherId;
+
+                                return (
+                                  <tr
+                                    key={row.slot.id}
+                                    className="border-t border-slate-100 transition-colors duration-150 hover:bg-slate-50/80 dark:border-slate-800 dark:hover:bg-slate-800/40"
+                                  >
+                                    {/* Day and date */}
+                                    <td className="px-4 py-3.5">
+                                      <div className="flex flex-col items-start gap-1.5">
+                                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                          {dayNames[row.slot.dayOfWeek] ??
+                                            "—"}
+                                        </span>
+
+                                        <span
+                                          className={`rounded-md px-2.5 py-1 text-xs font-bold tabular-nums ${theme.badge}`}
+                                        >
+                                          {formattedDate}
+                                        </span>
+                                      </div>
+                                    </td>
+
+                                    {/* Subject */}
+                                    <td
+                                      className={`px-4 py-3.5 font-bold ${theme.subject}`}
+                                    >
+                                      {row.subjectName}
+                                    </td>
+
+                                    {/* Time */}
+                                    <td className="px-4 py-3.5">
+                                      <span className="inline-flex whitespace-nowrap rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-bold tabular-nums text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900">
+                                        {row.slot.startTime} –{" "}
+                                        {row.slot.endTime}
+                                      </span>
+                                    </td>
+
+                                    {/* Teacher */}
+                                    <td className="px-4 py-3.5 font-medium text-slate-700 dark:text-slate-300">
+                                      {teacherName}
+                                    </td>
+
+                                    {/* Period number */}
+                                    <td className="px-4 py-3.5 text-center">
+                                      <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-slate-100 px-2 text-xs font-bold tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                        {row.slot.periodNumber}
+                                      </span>
+                                    </td>
+
+                                    {/* Admin actions */}
+                                    {isAdmin && (
+                                      <td className="px-4 py-3.5">
+                                        <div className="flex gap-3">
+                                          <button
+                                            type="button"
+                                            className="text-xs font-bold text-blue-700 transition-colors hover:text-blue-900 dark:text-blue-300"
+                                            onClick={() => editSlot(row)}
+                                          >
+                                            {tr(
+                                              "Edit",
+                                              "تعديل",
+                                              "Modifier"
+                                            )}
+                                          </button>
+
+                                          <button
+                                            type="button"
+                                            className="text-xs font-bold text-red-600 transition-colors hover:text-red-800 dark:text-red-400"
+                                            onClick={() =>
+                                              void deleteSlot(row.slot.id)
+                                            }
+                                            disabled={busy}
+                                          >
+                                            {tr(
+                                              "Disable",
+                                              "تعطيل",
+                                              "Désactiver"
+                                            )}
+                                          </button>
+                                        </div>
+                                      </td>
+                                    )}
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
             </div>
           )}
         </section>
+
+
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4 dark:border-slate-800">
             <div>

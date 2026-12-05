@@ -1,7 +1,9 @@
+
 import { NextResponse } from "next/server"
 import Papa from "papaparse"
 import { eq } from "drizzle-orm"
 import { z } from "zod"
+
 import { getSchoolDB } from "@/db"
 import { getActiveAcademicYear } from "@/db/academic-year"
 import {
@@ -9,24 +11,18 @@ import {
     parents,
     parentStudents,
     studentEnrollments,
-    
 } from "@/db/schema"
 import {
     hasPermission,
     type Role,
 } from "@/auth/permissions"
-import {
-    canCreateStudent,
-} from "@/auth/authorization"
+import { canCreateStudent } from "@/auth/authorization"
 import { getRequestSession } from "@/auth/session"
+
+export const runtime = "nodejs"
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024
 const MAX_ROWS = 5000
-
-
-// ============================================================
-// CSV row type
-// ============================================================
 
 type CSVRow = {
     admissionNumber?: string
@@ -48,107 +44,175 @@ type CSVRow = {
     notes?: string
 }
 
-
-// ============================================================
-// Validation schema
-// ============================================================
-
 const studentImportSchema = z.object({
-    admissionNumber: z.string().trim().min(1),
-    firstName: z.string().trim().min(1),
-    middleName: z.string().trim().min(1),
-    lastName: z.string().trim().min(1),
-    dateOfBirth: z.string().trim().min(1),
-    gender: z.string().trim().min(1),
-    nationality: z.string().trim().min(1),
+    admissionNumber: z.string().optional(),
 
-    nationalId: z
-        .string()
-        .trim()
-        .optional(),
+    firstName: z.string().trim().min(1, "First name is required."),
+    middleName: z.string().trim().min(1, "Middle name is required."),
+    lastName: z.string().trim().min(1, "Last name is required."),
+    dateOfBirth: z.string().trim().min(1, "Date of birth is required."),
+    gender: z.string().trim().min(1, "Gender is required."),
+    nationality: z.string().trim().min(1, "Nationality is required."),
 
-    photo: z
-        .string()
-        .trim()
-        .optional(),
+    nationalId: z.string().trim().optional(),
+    photo: z.string().trim().optional(),
 
-    phone: z.string().trim().min(1),
+    phone: z.string().trim().min(1, "Student phone is required."),
+    email: z.string().trim().optional(),
 
-    email: z
-        .string()
-        .trim()
-        .optional(),
+    address: z.string().trim().min(1, "Address is required."),
+    city: z.string().trim().min(1, "City is required."),
 
-    address: z.string().trim().min(1),
-    city: z.string().trim().min(1),
+    parentName: z.string().trim().min(1, "Parent name is required."),
+    parentPhone: z.string().trim().min(1, "Parent phone is required."),
 
-    parentName: z.string().trim().min(1),
-    parentPhone: z.string().trim().min(1),
-
-    className: z.string().trim().min(1),
-
-    notes: z
-        .string()
-        .trim()
-        .optional(),
+    className: z.string().trim().min(1, "Class name is required."),
+    notes: z.string().trim().optional(),
 })
 
+type ValidRow = {
+    rowNumber: number
+    data: {
+        admissionNumber: string | null
+        firstName: string
+        middleName: string
+        lastName: string
+        dateOfBirth: string
+        gender: string
+        nationality: string
+        nationalId: string | null
+        photo: string | null
+        phone: string
+        email: string | null
+        address: string
+        city: string
+        parentName: string
+        parentPhone: string
+        className: string
+        classId: string
+        notes: string | null
+    }
+}
 
-// ============================================================
-// Helpers
-// ============================================================
+type InvalidRow = {
+    rowNumber: number
+    errors: string[]
+    data: CSVRow
+}
 
-function clean(value: unknown) {
+type ParentCacheEntry = {
+    key: string
+    id: string
+}
+
+function clean(value: unknown): string {
     return String(value ?? "").trim()
 }
 
-
-function normalize(value: string) {
+function normalize(value: string): string {
     return value
         .trim()
         .replace(/\s+/g, " ")
         .toLowerCase()
 }
 
+function createAdmissionNumber(): string {
+    return `STU-${globalThis.crypto.randomUUID()
+        .replace(/-/g, "")
+        .slice(0, 12)
+        .toUpperCase()}`
+}
 
-// ============================================================
-// GET
-// ============================================================
+function jsonError(message: string, status = 400) {
+    return NextResponse.json(
+        {
+            success: false,
+            error: message,
+        },
+        { status },
+    )
+}
 
-export async function GET(
-    request: Request,
+function createNdjsonResponse(
+    stream: ReadableStream<Uint8Array>,
 ) {
+    return new Response(stream, {
+        status: 200,
+        headers: {
+            "Content-Type": "application/x-ndjson; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            "X-Content-Type-Options": "nosniff",
+        },
+    })
+}
+
+function getDatabaseError(error: unknown): {
+    message: string
+    suggestion: string
+} {
+    const rawMessage =
+        error instanceof Error
+            ? error.message.toLowerCase()
+            : ""
+
+    if (
+        rawMessage.includes("unique") ||
+        rawMessage.includes("constraint")
+    ) {
+        return {
+            message: "A duplicate value conflicts with an existing record.",
+            suggestion:
+                "Check the admission number and other unique student details. Correct the duplicate and try again.",
+        }
+    }
+
+    if (
+        rawMessage.includes("foreign key") ||
+        rawMessage.includes("references")
+    ) {
+        return {
+            message: "A related record could not be found.",
+            suggestion:
+                "The selected class or academic year may no longer exist. Validate the file again.",
+        }
+    }
+
+    if (
+        rawMessage.includes("not null") ||
+        rawMessage.includes("cannot be null")
+    ) {
+        return {
+            message: "A required database field is missing.",
+            suggestion:
+                "Check that all required student and parent fields are present in this row.",
+        }
+    }
+
+    return {
+        message: "The student could not be saved because of a database error.",
+        suggestion:
+            "Check this student's information. If the problem continues, contact the system administrator.",
+    }
+}
+
+// ============================================================
+// GET: CSV columns
+// ============================================================
+
+export async function GET(request: Request) {
     try {
-        const session =
-            await getRequestSession(request.headers)
+        const session = await getRequestSession(request.headers)
 
         if (!session) {
-            return NextResponse.json(
-                {
-                    error: "Unauthorized",
-                },
-                {
-                    status: 401,
-                },
-            )
+            return jsonError("Unauthorized.", 401)
         }
 
-        const role =
-            session.user.schoolRole as Role
+        const role = session.user.schoolRole as Role
 
-        if (
-            !hasPermission(
-                role,
-                "students.create",
-            )
-        ) {
-            return NextResponse.json(
-                {
-                    error: "Forbidden",
-                },
-                {
-                    status: 403,
-                },
+        if (!hasPermission(role, "students.create")) {
+            return jsonError(
+                "You do not have permission to import students.",
+                403,
             )
         }
 
@@ -173,592 +237,297 @@ export async function GET(
                 "className",
                 "notes",
             ],
+            optionalColumns: [
+                "admissionNumber",
+                "nationalId",
+                "photo",
+                "email",
+                "notes",
+            ],
         })
     } catch (error) {
-        console.error(
-            "GET /api/students/import",
-            error,
-        )
+        console.error("GET /api/students/import", error)
 
-        return NextResponse.json(
-            {
-                error:
-                    "Failed to get import information.",
-            },
-            {
-                status: 500,
-            },
+        return jsonError(
+            "Failed to get import information.",
+            500,
         )
     }
 }
 
-
 // ============================================================
-// POST
-//
-// mode = "validate"
-// mode = "import"
+// POST: validate / import
 // ============================================================
 
-export async function POST(
-    request: Request,
-) {
+export async function POST(request: Request) {
     try {
-        // =====================================================
         // Authentication
-        // =====================================================
-
-        const session =
-            await getRequestSession(request.headers)
+        const session = await getRequestSession(request.headers)
 
         if (!session) {
-            return NextResponse.json(
-                {
-                    error: "Unauthorized",
-                },
-                {
-                    status: 401,
-                },
-            )
+            return jsonError("Unauthorized.", 401)
         }
 
-
-        // =====================================================
         // Permission
-        // =====================================================
-
         const user = {
             id: session.user.id,
-            role:
-                session.user.schoolRole as Role,
+            role: session.user.schoolRole as Role,
         }
 
-        if (
-            !hasPermission(
-                user.role,
-                "students.create",
-            )
-        ) {
-            return NextResponse.json(
-                {
-                    error: "Forbidden",
-                },
-                {
-                    status: 403,
-                },
+        if (!hasPermission(user.role, "students.create")) {
+            return jsonError(
+                "You do not have permission to import students.",
+                403,
             )
         }
 
+        // Form data
+        const formData = await request.formData()
 
-        // =====================================================
-        // FormData
-        // =====================================================
+        const file = formData.get("file")
+        const mode = clean(formData.get("mode")) || "validate"
+        const defaultClassName = clean(
+            formData.get("defaultClassName"),
+        )
 
-        const formData =
-            await request.formData()
-
-        const file =
-            formData.get("file")
-
-        const mode =
-            clean(
-                formData.get("mode"),
-            ) || "validate"
-
-        // Optional default used by the dedicated Grade 1 CSV workflow.
-        // A non-empty className in the CSV still takes precedence.
-        const defaultClassName = clean(formData.get("defaultClassName"))
-
-
-        if (
-            mode !== "validate" &&
-            mode !== "import"
-        ) {
-            return NextResponse.json(
-                {
-                    error:
-                        "Invalid import mode.",
-                },
-                {
-                    status: 400,
-                },
-            )
+        if (mode !== "validate" && mode !== "import") {
+            return jsonError("Invalid import mode.")
         }
-
 
         if (!(file instanceof File)) {
-            return NextResponse.json(
-                {
-                    error:
-                        "CSV file is required.",
-                },
-                {
-                    status: 400,
-                },
+            return jsonError("CSV file is required.")
+        }
+
+        if (file.size === 0) {
+            return jsonError("The selected CSV file is empty.")
+        }
+
+        if (file.size > MAX_FILE_SIZE) {
+            return jsonError(
+                "CSV file is too large. Maximum size is 5 MB.",
             )
         }
 
+        if (!file.name.toLowerCase().endsWith(".csv")) {
+            return jsonError("Only CSV files are supported.")
+        }
 
-        // =====================================================
-        // File validation
-        // =====================================================
+        // Parse CSV
+        const csvText = await file.text()
 
-        if (
-            file.size >
-            MAX_FILE_SIZE
-        ) {
+        const parsed = Papa.parse<CSVRow>(csvText, {
+            header: true,
+            skipEmptyLines: true,
+            transformHeader: (header) =>
+                header.replace(/^\uFEFF/, "").trim(),
+        })
+
+        if (parsed.errors.length > 0) {
             return NextResponse.json(
                 {
+                    success: false,
                     error:
-                        "CSV file is too large. Maximum size is 5 MB.",
+                        "The CSV structure could not be read. Check the file format and column headings.",
+                    suggestions: [
+                        "Save the file as CSV UTF-8.",
+                        "Make sure the first row contains the column names.",
+                        "Remove malformed rows and unmatched quotation marks.",
+                    ],
+                    errors: parsed.errors.map((error) => ({
+                        message: error.message,
+                        code: error.code,
+                        row:
+                            typeof error.row === "number"
+                                ? error.row + 2
+                                : undefined,
+                    })),
                 },
-                {
-                    status: 400,
-                },
+                { status: 400 },
             )
         }
 
-
-        const fileName =
-            file.name.toLowerCase()
-
-        if (
-            !fileName.endsWith(".csv")
-        ) {
-            return NextResponse.json(
-                {
-                    error:
-                        "Only CSV files are supported.",
-                },
-                {
-                    status: 400,
-                },
-            )
-        }
-
-
-        // =====================================================
-        // Read CSV
-        // =====================================================
-
-        const csvText =
-            await file.text()
-
-
-        const parsed =
-            Papa.parse<CSVRow>(
-                csvText,
-                {
-                    header: true,
-                    skipEmptyLines: true,
-                    transformHeader: (
-                        header,
-                    ) =>
-                        header
-                            .replace(
-                                /^\uFEFF/,
-                                "",
-                            )
-                            .trim(),
-                },
-            )
-
-
-        // =====================================================
-        // CSV parser errors
-        // =====================================================
-
-        if (
-            parsed.errors.length > 0
-        ) {
-            return NextResponse.json(
-                {
-                    error:
-                        "CSV contains parsing errors.",
-
-                    errors:
-    parsed.errors.map(
-        (error) => ({
-            message:
-                error.message,
-            code:
-                error.code,
-        }),
-    ),
-                },
-                {
-                    status: 400,
-                },
-            )
-        }
-
-
-        const rows =
-            parsed.data
-
-
-        // =====================================================
-        // Empty CSV
-        // =====================================================
+        const rows = parsed.data
 
         if (rows.length === 0) {
-            return NextResponse.json(
-                {
-                    error:
-                        "The CSV file is empty.",
-                },
-                {
-                    status: 400,
-                },
+            return jsonError(
+                "The CSV file contains no student records.",
             )
         }
 
-
-        // =====================================================
-        // Row limit
-        // =====================================================
-
-        if (
-            rows.length >
-            MAX_ROWS
-        ) {
-            return NextResponse.json(
-                {
-                    error:
-                        `Maximum ${MAX_ROWS} students can be imported at once.`,
-                },
-                {
-                    status: 400,
-                },
+        if (rows.length > MAX_ROWS) {
+            return jsonError(
+                `The maximum number of students per file is ${MAX_ROWS}.`,
             )
         }
 
+        // Database and academic year
+        const db = await getSchoolDB()
+        const academicYear = await getActiveAcademicYear()
 
-        // =====================================================
-        // Database
-        // =====================================================
+        const classes = await db.query.schoolClases.findMany()
 
-        const db =
-            await getSchoolDB()
+        const existingStudents = await db
+            .select({
+                admissionNumber: students.admissionNumber,
+            })
+            .from(students)
 
-        const academicYear =
-            await getActiveAcademicYear()
+        const existingAdmissionNumbers = new Set(
+            existingStudents.map((student) =>
+                normalize(student.admissionNumber),
+            ),
+        )
 
+        // Reserve all supplied admission numbers before generating
+        // any new numbers. This prevents generated values from
+        // colliding with values elsewhere in this CSV.
+        const reservedAdmissionNumbers = new Set<string>()
 
-        // =====================================================
-        // Load classes once
-        // =====================================================
+        for (const row of rows) {
+            const supplied = clean(row.admissionNumber)
 
-        const classes =
-            await db.query.schoolClases.findMany()
-
-
-        // =====================================================
-        // Load existing admission numbers
-        // =====================================================
-
-        const existingStudents =
-            await db
-                .select({
-                    admissionNumber:
-                        students.admissionNumber,
-                })
-                .from(students)
-
-
-        const existingAdmissionNumbers =
-            new Set(
-                existingStudents.map(
-                    (student) =>
-                        normalize(
-                            student.admissionNumber,
-                        ),
-                ),
-            )
-
-
-        // =====================================================
-        // Validation results
-        // =====================================================
-
-        type ValidRow = {
-            rowNumber: number
-            data: {
-                admissionNumber: string
-                firstName: string
-                middleName: string
-                lastName: string
-                dateOfBirth: string
-                gender: string
-                nationality: string
-                nationalId: string | null
-                photo: string | null
-                phone: string
-                email: string | null
-                address: string
-                city: string
-                parentName: string
-                parentPhone: string
-                className: string
-                classId: string
-                notes: string | null
+            if (supplied) {
+                reservedAdmissionNumbers.add(
+                    normalize(supplied),
+                )
             }
         }
 
-
-        type InvalidRow = {
-            rowNumber: number
-            errors: string[]
-            data: CSVRow
-        }
-
-
+        // Validation collections
         const validRows: ValidRow[] = []
         const invalidRows: InvalidRow[] = []
+        const seenCsvAdmissionNumbers = new Set<string>()
 
-        const csvAdmissionNumbers =
-            new Set<string>()
+        // Validate each CSV row independently
+        for (let index = 0; index < rows.length; index++) {
+            const csvRow = rows[index]
+            const rowNumber = index + 2
 
+            // Preserve the original admission number exactly.
+            const originalAdmissionNumber =
+                csvRow.admissionNumber == null
+                    ? ""
+                    : String(csvRow.admissionNumber)
 
-        // =====================================================
-        // Validate every row
-        // =====================================================
-
-        for (
-            let index = 0;
-            index < rows.length;
-            index++
-        ) {
-            const csvRow =
-                rows[index]
-
-            const rowNumber =
-                index + 2
+            const admissionNumber =
+                originalAdmissionNumber.trim().length > 0
+                    ? originalAdmissionNumber
+                    : undefined
 
             const raw = {
-                admissionNumber:
-                    clean(
-                        csvRow.admissionNumber,
-                    ),
-
-                firstName:
-                    clean(
-                        csvRow.firstName,
-                    ),
-
-                middleName:
-                    clean(
-                        csvRow.middleName,
-                    ),
-
-                lastName:
-                    clean(
-                        csvRow.lastName,
-                    ),
-
-                dateOfBirth:
-                    clean(
-                        csvRow.dateOfBirth,
-                    ),
-
-                gender:
-                    clean(
-                        csvRow.gender,
-                    ),
-
-                nationality:
-                    clean(
-                        csvRow.nationality,
-                    ),
-
-                nationalId:
-                    clean(
-                        csvRow.nationalId,
-                    ),
-
-                photo:
-                    clean(
-                        csvRow.photo,
-                    ),
-
-                phone:
-                    clean(
-                        csvRow.phone,
-                    ),
-
-                email:
-                    clean(
-                        csvRow.email,
-                    ),
-
-                address:
-                    clean(
-                        csvRow.address,
-                    ),
-
-                city:
-                    clean(
-                        csvRow.city,
-                    ),
-
-                parentName:
-                    clean(
-                        csvRow.parentName,
-                    ),
-
-                parentPhone:
-                    clean(
-                        csvRow.parentPhone,
-                    ),
-
+                admissionNumber,
+                firstName: clean(csvRow.firstName),
+                middleName: clean(csvRow.middleName),
+                lastName: clean(csvRow.lastName),
+                dateOfBirth: clean(csvRow.dateOfBirth),
+                gender: clean(csvRow.gender),
+                nationality: clean(csvRow.nationality),
+                nationalId: clean(csvRow.nationalId),
+                photo: clean(csvRow.photo),
+                phone: clean(csvRow.phone),
+                email: clean(csvRow.email),
+                address: clean(csvRow.address),
+                city: clean(csvRow.city),
+                parentName: clean(csvRow.parentName),
+                parentPhone: clean(csvRow.parentPhone),
                 className:
                     clean(csvRow.className) || defaultClassName,
-
-                notes:
-                    clean(
-                        csvRow.notes,
-                    ),
+                notes: clean(csvRow.notes),
             }
 
-
-            // =================================================
-            // Zod validation
-            // =================================================
-
             const validation =
-                studentImportSchema.safeParse(
-                    raw,
-                )
+                studentImportSchema.safeParse(raw)
 
             if (!validation.success) {
                 invalidRows.push({
                     rowNumber,
-                    errors:
-                        validation.error.issues.map(
-                            (issue) =>
-                                `${issue.path.join(".")}: ${issue.message}`,
-                        ),
+                    errors: validation.error.issues.map(
+                        (issue) => {
+                            const field = issue.path.join(".")
+                            return `${field}: ${issue.message}`
+                        },
+                    ),
                     data: csvRow,
                 })
 
                 continue
             }
 
+            // Check supplied admission numbers
+            if (admissionNumber !== undefined) {
+                const admissionKey =
+                    normalize(admissionNumber)
 
-            // =================================================
-            // Admission number
-            // =================================================
+                if (
+                    existingAdmissionNumbers.has(admissionKey)
+                ) {
+                    invalidRows.push({
+                        rowNumber,
+                        errors: [
+                            `Admission number "${admissionNumber}" already exists in this school.`,
+                        ],
+                        data: csvRow,
+                    })
 
-            const admissionKey =
-                normalize(
-                    raw.admissionNumber,
-                )
+                    continue
+                }
 
+                if (
+                    seenCsvAdmissionNumbers.has(admissionKey)
+                ) {
+                    invalidRows.push({
+                        rowNumber,
+                        errors: [
+                            `Admission number "${admissionNumber}" is duplicated inside this CSV file.`,
+                        ],
+                        data: csvRow,
+                    })
 
-            if (
-                existingAdmissionNumbers.has(
-                    admissionKey,
-                )
-            ) {
-                invalidRows.push({
-                    rowNumber,
-                    errors: [
-                        `Admission number "${raw.admissionNumber}" already exists.`,
-                    ],
-                    data: csvRow,
-                })
+                    continue
+                }
 
-                continue
+                seenCsvAdmissionNumbers.add(admissionKey)
             }
 
-
-            if (
-                csvAdmissionNumbers.has(
-                    admissionKey,
-                )
-            ) {
-                invalidRows.push({
-                    rowNumber,
-                    errors: [
-                        `Admission number "${raw.admissionNumber}" is duplicated inside the CSV file.`,
-                    ],
-                    data: csvRow,
-                })
-
-                continue
-            }
-
-
-            csvAdmissionNumbers.add(
-                admissionKey,
+            // Resolve class
+            const classMatches = classes.filter(
+                (schoolClass) =>
+                    normalize(schoolClass.name) ===
+                    normalize(raw.className),
             )
 
+            if (classMatches.length === 0) {
+                invalidRows.push({
+                    rowNumber,
+                    errors: [
+                        `Class "${raw.className}" was not found. Check the class name or create the class first.`,
+                    ],
+                    data: csvRow,
+                })
 
-            // =================================================
-            // Resolve class
-            // =================================================
+                continue
+            }
 
-            const classMatches =
-                classes.filter(
-                    (schoolClass) =>
-                        normalize(
-                            schoolClass.name,
-                        ) ===
-                        normalize(
-                            raw.className,
-                        ),
+            if (classMatches.length > 1) {
+                invalidRows.push({
+                    rowNumber,
+                    errors: [
+                        `Class "${raw.className}" matches more than one class. Use a unique class name.`,
+                    ],
+                    data: csvRow,
+                })
+
+                continue
+            }
+
+            const schoolClass = classMatches[0]
+
+            // Preserve the existing class-head authorization check
+            if (user.role === "head_of_class") {
+                const allowed = await canCreateStudent(
+                    user,
+                    schoolClass.id,
                 )
-
-
-            if (
-                classMatches.length ===
-                0
-            ) {
-                invalidRows.push({
-                    rowNumber,
-                    errors: [
-                        `Class "${raw.className}" was not found.`,
-                    ],
-                    data: csvRow,
-                })
-
-                continue
-            }
-
-
-            if (
-                classMatches.length >
-                1
-            ) {
-                invalidRows.push({
-                    rowNumber,
-                    errors: [
-                        `Class "${raw.className}" is ambiguous because multiple classes have this name.`,
-                    ],
-                    data: csvRow,
-                })
-
-                continue
-            }
-
-
-            const schoolClass =
-                classMatches[0]
-
-
-            // =================================================
-            // Head of class authorization
-            // =================================================
-
-            if (
-                user.role ===
-                "head_of_class"
-            ) {
-                const allowed =
-                    await canCreateStudent(
-                        user,
-                        schoolClass.id,
-                    )
 
                 if (!allowed) {
                     invalidRows.push({
@@ -773,545 +542,504 @@ export async function POST(
                 }
             }
 
-
-            // =================================================
-            // Valid row
-            // =================================================
-
             validRows.push({
                 rowNumber,
-
                 data: {
-                    admissionNumber:
-                        raw.admissionNumber,
-
-                    firstName:
-                        raw.firstName,
-
-                    middleName:
-                        raw.middleName,
-
-                    lastName:
-                        raw.lastName,
-
-                    dateOfBirth:
-                        raw.dateOfBirth,
-
-                    gender:
-                        raw.gender,
-
-                    nationality:
-                        raw.nationality,
-
-                    nationalId:
-                        raw.nationalId ||
-                        null,
-
-                    photo:
-                        raw.photo ||
-                        null,
-
-                    phone:
-                        raw.phone,
-
-                    email:
-                        raw.email ||
-                        null,
-
-                    address:
-                        raw.address,
-
-                    city:
-                        raw.city,
-
-                    parentName:
-                        raw.parentName,
-
-                    parentPhone:
-                        raw.parentPhone,
-
-                    className:
-                        raw.className,
-
-                    classId:
-                        schoolClass.id,
-
-                    notes:
-                        raw.notes ||
-                        null,
+                    admissionNumber: admissionNumber ?? null,
+                    firstName: raw.firstName,
+                    middleName: raw.middleName,
+                    lastName: raw.lastName,
+                    dateOfBirth: raw.dateOfBirth,
+                    gender: raw.gender,
+                    nationality: raw.nationality,
+                    nationalId: raw.nationalId || null,
+                    photo: raw.photo || null,
+                    phone: raw.phone,
+                    email: raw.email || null,
+                    address: raw.address,
+                    city: raw.city,
+                    parentName: raw.parentName,
+                    parentPhone: raw.parentPhone,
+                    className: schoolClass.name,
+                    classId: schoolClass.id,
+                    notes: raw.notes || null,
                 },
             })
         }
 
+        // ====================================================
+        // Validation mode
+        // ====================================================
 
-        // =====================================================
-        // Validation only
-        // =====================================================
-
-        if (
-            mode === "validate"
-        ) {
+        if (mode === "validate") {
             return NextResponse.json({
-                success:
-                    invalidRows.length === 0,
-
+                success: validRows.length > 0,
                 mode: "validate",
+                totalRows: rows.length,
+                validRows: validRows.length,
+                invalidRows: invalidRows.length,
 
-                totalRows:
-                    rows.length,
+                validStudents: validRows.map((row) => ({
+                    row: row.rowNumber,
+                    admissionNumber:
+                        row.data.admissionNumber ??
+                        "(generated during import)",
+                    name: [
+                        row.data.firstName,
+                        row.data.middleName,
+                        row.data.lastName,
+                    ].join(" "),
+                    className: row.data.className,
+                    parentName: row.data.parentName,
+                })),
 
-                validRows:
-                    validRows.length,
-
-                invalidRows:
-                    invalidRows.length,
-
-                validStudents: validRows.map(
-                    (row) => ({
-                        row:
-                            row.rowNumber,
-
-                        admissionNumber:
-                            row.data
-                                .admissionNumber,
-
-                        name: [
-                            row.data
-                                .firstName,
-
-                            row.data
-                                .middleName,
-
-                            row.data
-                                .lastName,
-                        ].join(" "),
-
-                        className:
-                            row.data
-                                .className,
-
-                        parentName:
-                            row.data
-                                .parentName,
-                    }),
-                ),
-
-                errors: invalidRows.flatMap(
-                    (row) => row.errors.map((message) => ({
+                errors: invalidRows.flatMap((row) =>
+                    row.errors.map((message) => ({
                         row: row.rowNumber,
                         message,
+                        suggestion:
+                            "Correct this row in the CSV file, then validate the file again.",
                     })),
                 ),
             })
         }
 
-
-        // =====================================================
-        // Import mode
-        // =====================================================
-
-        if (
-            invalidRows.length > 0
-        ) {
+        // Do not start if there are no valid students.
+        if (validRows.length === 0) {
             return NextResponse.json(
                 {
+                    success: false,
+                    mode: "import",
                     error:
-                        "Import cannot continue because the CSV contains invalid rows.",
+                        "No students can be imported. Every row failed validation.",
+                    totalRows: rows.length,
+                    importedStudents: 0,
+                    failedStudents: invalidRows.length,
+                    errors: invalidRows.map((row) => ({
+                        row: row.rowNumber,
+                        errors: row.errors,
+                        suggestion:
+                            "Correct the listed problems and upload the CSV file again.",
+                    })),
+                },
+                { status: 400 },
+            )
+        }
 
-                    totalRows:
-                        rows.length,
+        // ====================================================
+        // Import stream
+        // ====================================================
 
-                    validRows:
-                        validRows.length,
+        const encoder = new TextEncoder()
 
-                    invalidRows:
-                        invalidRows.length,
-
-                    errors:
-                        invalidRows.map(
-                            (row) => ({
-                                row:
-                                    row.rowNumber,
-
-                                errors:
-                                    row.errors,
-                            }),
+        const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+                const send = (
+                    event: Record<string, unknown>,
+                ) => {
+                    controller.enqueue(
+                        encoder.encode(
+                            `${JSON.stringify(event)}\n`,
                         ),
-                },
-                {
-                    status: 400,
-                },
-            )
-        }
+                    )
+                }
 
+                const runImport = async () => {
+                    let processed = 0
+                    let importedStudents = 0
+                    let failedStudents = 0
+                    let createdParents = 0
+                    let reusedParents = 0
 
-        if (
-            validRows.length === 0
-        ) {
-            return NextResponse.json(
-                {
-                    error:
-                        "There are no valid students to import.",
-                },
-                {
-                    status: 400,
-                },
-            )
-        }
+                    const parentCache: ParentCacheEntry[] = []
 
+                    send({
+                        type: "start",
+                        totalRows: rows.length,
+                        validRows: validRows.length,
+                        invalidRows: invalidRows.length,
+                        processed: 0,
+                        importedStudents: 0,
+                        failedStudents: 0,
+                    })
 
-        // =====================================================
-        // Transaction
-        // =====================================================
+                    // Report validation failures first.
+                    for (const invalid of invalidRows) {
+                        processed++
+                        failedStudents++
 
-        const result =
-            db.transaction(
-                (tx) => {
-                    let importedStudents =
-                        0
+                        send({
+                            type: "row-failed",
+                            row: invalid.rowNumber,
+                            stage: "validation",
+                            errors: invalid.errors,
+                            suggestion:
+                                "Correct the listed fields in the CSV file.",
+                        })
 
-                    let createdParents =
-                        0
+                        send({
+                            type: "progress",
+                            processed,
+                            totalRows: rows.length,
+                            importedStudents,
+                            failedStudents,
+                            progress: Math.round(
+                                (processed / rows.length) * 100,
+                            ),
+                            successRate: Math.round(
+                                (importedStudents / rows.length) * 100,
+                            ),
+                        })
+                    }
 
-                    let reusedParents =
-                        0
+                    // Process every valid student independently.
+                    for (const row of validRows) {
+                        const data = row.data
 
+                        try {
+                            const saved = db.transaction((tx) => {
+                                const parentKey =
+                                    `${normalize(data.parentName)}::${normalize(data.parentPhone)}`
 
-                    // Cache parents during
-                    // this import.
-                    //
-                    // key:
-                    // normalized name + phone
+                                let parentId = parentCache.find(
+                                    (entry) =>
+                                        entry.key === parentKey,
+                                )?.id
 
-                    const parentCache =
-                        new Map<
-                            string,
-                            string
-                        >()
+                                let createdParent = false
+                                let reusedParent = false
 
+                                // Reuse a parent already processed
+                                // in this import.
+                                if (parentId) {
+                                    reusedParent = true
+                                }
 
-                    for (
-                        const row of validRows
-                    ) {
-                        const data =
-                            row.data
+                                // Otherwise search the school database.
+                                if (!parentId) {
+                                    const existingParents = tx
+                                        .select({
+                                            id: parents.id,
+                                            phone: parents.phone,
+                                        })
+                                        .from(parents)
+                                        .where(
+                                            eq(
+                                                parents.name,
+                                                data.parentName,
+                                            ),
+                                        )
+                                        .all()
 
+                                    const existingParent =
+                                        existingParents.find(
+                                            (parent) =>
+                                                parent.phone ===
+                                                data.parentPhone,
+                                        )
 
-                        // =====================================
-                        // Parent key
-                        // =====================================
+                                    if (existingParent) {
+                                        parentId =
+                                            existingParent.id
 
-                        const parentKey =
-                            `${normalize(data.parentName)}::${normalize(data.parentPhone)}`
+                                        reusedParent = true
+                                    }
+                                }
 
+                                // Create a parent only when no match exists.
+                                if (!parentId) {
+                                    parentId =
+                                        globalThis.crypto.randomUUID()
 
-                        let parentId =
-                            parentCache.get(
-                                parentKey,
-                            )
+                                    tx.insert(parents)
+                                        .values({
+                                            id: parentId,
+                                            name: data.parentName,
+                                            phone: data.parentPhone,
+                                        })
+                                        .run()
 
+                                    createdParent = true
+                                }
 
-                        // =====================================
-                        // Existing parent
-                        // =====================================
+                                // Preserve supplied admission numbers.
+                                // Generate one only when the CSV is blank.
+                                let finalAdmissionNumber =
+                                    data.admissionNumber
 
-                        if (!parentId) {
+                                if (!finalAdmissionNumber) {
+                                    finalAdmissionNumber =
+                                        createAdmissionNumber()
 
+                                    // Check both the existing database
+                                    // values and all numbers reserved
+                                    // by this CSV.
+                                    while (
+                                        existingAdmissionNumbers.has(
+                                            normalize(
+                                                finalAdmissionNumber,
+                                            ),
+                                        ) ||
+                                        reservedAdmissionNumbers.has(
+                                            normalize(
+                                                finalAdmissionNumber,
+                                            ),
+                                        )
+                                    ) {
+                                        finalAdmissionNumber =
+                                            createAdmissionNumber()
+                                    }
 
+                                    // Reserve it for the remaining rows.
+                                    reservedAdmissionNumbers.add(
+                                        normalize(
+                                            finalAdmissionNumber,
+                                        ),
+                                    )
+                                }
 
+                                // Check the database inside the transaction
+                                // as an additional collision safeguard.
+                                const admissionExists = tx
+                                    .select({
+                                        id: students.id,
+                                    })
+                                    .from(students)
+                                    .where(
+                                        eq(
+                                            students.admissionNumber,
+                                            finalAdmissionNumber,
+                                        ),
+                                    )
+                                    .get()
 
+                                if (admissionExists) {
+                                    throw new Error(
+                                        "Admission number conflict.",
+                                    )
+                                }
 
+                                const studentId =
+                                    globalThis.crypto.randomUUID()
 
+                                const now =
+                                    new Date().toISOString()
 
+                                tx.insert(students)
+                                    .values({
+                                        id: studentId,
+                                        admissionNumber:
+                                            finalAdmissionNumber,
+                                        firstName: data.firstName,
+                                        middleName: data.middleName,
+                                        lastName: data.lastName,
+                                        dateOfBirth:
+                                            data.dateOfBirth,
+                                        gender: data.gender,
+                                        nationality: data.nationality,
+                                        nationalId: data.nationalId,
+                                        photo: data.photo,
+                                        phone: data.phone,
+                                        email: data.email,
+                                        address: data.address,
+                                        city: data.city,
+                                        status: "active",
+                                        notes: data.notes,
+                                        createdAt: now,
+                                        updatedAt: now,
+                                    })
+                                    .run()
 
+                                tx.insert(studentEnrollments)
+                                    .values({
+                                        id: globalThis.crypto.randomUUID(),
+                                        studentId,
+                                        academicYearId:
+                                            academicYear.id,
+                                        classId: data.classId,
+                                    })
+                                    .run()
 
+                                tx.insert(parentStudents)
+                                    .values({
+                                        id: globalThis.crypto.randomUUID(),
+                                        parentId,
+                                        studentId,
+                                    })
+                                    .run()
 
-const existingParents =
-    tx
-        .select({
-            id: parents.id,
-            phone: parents.phone,
-        })
-        .from(parents)
-        .where(
-            eq(
-                parents.name,
-                data.parentName,
-            ),
-        )
-        .all()
+                                return {
+                                    parentId,
+                                    createdParent,
+                                    reusedParent,
+                                    admissionNumber:
+                                        finalAdmissionNumber,
+                                }
+                            })
 
-const existingParent =
-    existingParents.find(
-        (parent) =>
-            parent.phone ===
-            data.parentPhone,
-    )
-
-
-
-
-
-
-
+                            // Update caches only after the transaction
+                            // has successfully committed.
+                            const parentKey =
+                                `${normalize(data.parentName)}::${normalize(data.parentPhone)}`
 
                             if (
-                                existingParent
+                                !parentCache.some(
+                                    (entry) =>
+                                        entry.key === parentKey,
+                                )
                             ) {
-                                parentId =
-                                    existingParent.id
+                                parentCache.push({
+                                    key: parentKey,
+                                    id: saved.parentId,
+                                })
+                            }
 
+                            existingAdmissionNumbers.add(
+                                normalize(
+                                    saved.admissionNumber,
+                                ),
+                            )
+
+                            importedStudents++
+
+                            if (saved.createdParent) {
+                                createdParents++
+                            }
+
+                            if (saved.reusedParent) {
                                 reusedParents++
                             }
-                        }
 
+                            processed++
 
-                        // =====================================
-                        // Create parent
-                        // =====================================
-
-                        if (!parentId) {
-                            parentId =
-                                globalThis
-                                    .crypto
-                                    .randomUUID()
-
-                            tx
-                                .insert(
-                                    parents,
-                                )
-                                .values({
-                                    id:
-                                        parentId,
-
-                                    name:
-                                        data.parentName,
-
-                                    phone:
-                                        data.parentPhone,
-                                })
-                                .run()
-
-                            createdParents++
-                        }
-
-
-                        parentCache.set(
-                            parentKey,
-                            parentId,
-                        )
-
-
-                        // =====================================
-                        // Student
-                        // =====================================
-
-                        const studentId =
-                            globalThis
-                                .crypto
-                                .randomUUID()
-
-                        const now =
-                            new Date()
-                                .toISOString()
-
-
-                        tx
-                            .insert(
-                                students,
-                            )
-                            .values({
-                                id:
-                                    studentId,
-
-                                admissionNumber:
-                                    data.admissionNumber,
-
-                                firstName:
+                            send({
+                                type: "row-success",
+                                row: row.rowNumber,
+                                name: [
                                     data.firstName,
-
-                                middleName:
                                     data.middleName,
-
-                                lastName:
                                     data.lastName,
-
-                                dateOfBirth:
-                                    data.dateOfBirth,
-
-                                gender:
-                                    data.gender,
-
-                                nationality:
-                                    data.nationality,
-
-                                nationalId:
-                                    data.nationalId,
-
-                                photo:
-                                    data.photo,
-
-                                phone:
-                                    data.phone,
-
-                                email:
-                                    data.email,
-
-                                address:
-                                    data.address,
-
-                                city:
-                                    data.city,
-
-                                status:
-                                    "active",
-
-                                notes:
-                                    data.notes,
-
-                                createdAt:
-                                    now,
-
-                                updatedAt:
-                                    now,
+                                ].join(" "),
+                                admissionNumber:
+                                    saved.admissionNumber,
+                                className: data.className,
                             })
-                            .run()
+                        } catch (error) {
+                            failedStudents++
+                            processed++
 
-
-                        // =====================================
-                        // Enrollment
-                        // =====================================
-
-                        tx
-                            .insert(
-                                studentEnrollments,
+                            console.error(
+                                `CSV import failed at row ${row.rowNumber}`,
+                                error,
                             )
-                            .values({
-                                id:
-                                    globalThis
-                                        .crypto
-                                        .randomUUID(),
 
-                                studentId,
+                            const databaseError =
+                                getDatabaseError(error)
 
-                                academicYearId:
-                                    academicYear.id,
-
-                                classId:
-                                    data.classId,
+                            send({
+                                type: "row-failed",
+                                row: row.rowNumber,
+                                stage: "database",
+                                errors: [
+                                    databaseError.message,
+                                ],
+                                suggestion:
+                                    databaseError.suggestion,
                             })
-                            .run()
+                        }
 
-
-                        // =====================================
-                        // Parent ↔ Student
-                        // =====================================
-
-                        tx
-                            .insert(
-                                parentStudents,
-                            )
-                            .values({
-                                id:
-                                    globalThis
-                                        .crypto
-                                        .randomUUID(),
-
-                                parentId,
-
-                                studentId,
-                            })
-                            .run()
-
-
-                        importedStudents++
+                        send({
+                            type: "progress",
+                            processed,
+                            totalRows: rows.length,
+                            importedStudents,
+                            failedStudents,
+                            progress: Math.round(
+                                (processed / rows.length) * 100,
+                            ),
+                            successRate: Math.round(
+                                (importedStudents / rows.length) * 100,
+                            ),
+                        })
                     }
 
-
-                    return {
+                    // Final result
+                    send({
+                        type: "complete",
+                        success: failedStudents === 0,
+                        mode: "import",
+                        academicYear: {
+                            id: academicYear.id,
+                            name: academicYear.name,
+                        },
+                        totalRows: rows.length,
+                        processed,
                         importedStudents,
+                        failedStudents,
                         createdParents,
                         reusedParents,
+                        successRate: Math.round(
+                            (importedStudents / rows.length) * 100,
+                        ),
+                        failureRate: Math.round(
+                            (failedStudents / rows.length) * 100,
+                        ),
+                    })
+
+                    controller.close()
+                }
+
+                runImport().catch((error) => {
+                    console.error(
+                        "CSV import stream failed",
+                        error,
+                    )
+
+                    try {
+                        send({
+                            type: "fatal",
+                            error:
+                                "The import process was interrupted. Check the students list before attempting another import.",
+                        })
+
+                        controller.close()
+                    } catch {
+                        // The client may have disconnected.
                     }
-                },
-            )
-
-
-        // =====================================================
-        // Success
-        // =====================================================
-
-        return NextResponse.json({
-            success: true,
-
-            mode: "import",
-
-            academicYear: {
-                id:
-                    academicYear.id,
-
-                name:
-                    academicYear.name,
+                })
             },
-
-            totalRows:
-                rows.length,
-
-            importedStudents:
-                result.importedStudents,
-
-            createdParents:
-                result.createdParents,
-
-            reusedParents:
-                result.reusedParents,
         })
+
+        return createNdjsonResponse(stream)
     } catch (error) {
         console.error(
             "POST /api/students/import",
             error,
         )
 
-
-        // =====================================================
-        // SQLite constraint
-        // =====================================================
-
-        if (
-            error instanceof Error
-        ) {
-            const message =
-                error.message.toLowerCase()
+        if (error instanceof Error) {
+            const message = error.message.toLowerCase()
 
             if (
-                message.includes(
-                    "unique",
-                ) &&
-                message.includes(
-                    "admission",
-                )
+                message.includes("unique") &&
+                message.includes("admission")
             ) {
                 return NextResponse.json(
                     {
+                        success: false,
                         error:
-                            "One or more admission numbers already exist.",
+                            "An admission number already exists. Validate the CSV again.",
+                        suggestion:
+                            "Remove or correct the duplicate admission number.",
                     },
-                    {
-                        status: 409,
-                    },
+                    { status: 409 },
                 )
             }
         }
 
-
-        return NextResponse.json(
-            {
-                error:
-                    "Failed to import students.",
-            },
-            {
-                status: 500,
-            },
+        return jsonError(
+            "Failed to prepare the student import. No import was started.",
+            500,
         )
     }
 }
