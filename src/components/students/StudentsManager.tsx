@@ -202,7 +202,7 @@ const [showImport, setShowImport] = useState(false);
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error ?? "Failed to check parent");
+        throw new Error(data.error ?? tx("Failed to check parent"));
       }
 
       if (data.exists && data.parents?.length > 0) {
@@ -217,7 +217,7 @@ const [showImport, setShowImport] = useState(false);
     } catch (error) {
       console.error(error);
 
-      alert(error instanceof Error ? error.message : "Failed to check parent");
+      alert(error instanceof Error ? error.message : tx("Failed to check parent"));
     } finally {
       setLoading(false);
     }
@@ -280,7 +280,7 @@ const [showImport, setShowImport] = useState(false);
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error ?? "Failed to create student");
+      throw new Error(data.error ?? tx("Failed to create student"));
     }
 
     resetForm();
@@ -302,7 +302,7 @@ const [showImport, setShowImport] = useState(false);
     } catch (error) {
       console.error(error);
 
-      alert(error instanceof Error ? error.message : "Failed to link parent");
+      alert(error instanceof Error ? error.message : tx("Failed to link parent"));
     } finally {
       setLoading(false);
     }
@@ -322,7 +322,7 @@ const [showImport, setShowImport] = useState(false);
     } catch (error) {
       console.error(error);
 
-      alert(error instanceof Error ? error.message : "Failed to create parent");
+      alert(error instanceof Error ? error.message : tx("Failed to create parent"));
     } finally {
       setLoading(false);
     }
@@ -449,7 +449,7 @@ const [showImport, setShowImport] = useState(false);
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error ?? "Failed to update student");
+        throw new Error(data.error ?? tx("Failed to update student"));
       }
 
       resetForm();
@@ -459,7 +459,7 @@ const [showImport, setShowImport] = useState(false);
       console.error(error);
 
       alert(
-        error instanceof Error ? error.message : "Failed to update student",
+        error instanceof Error ? error.message : tx("Failed to update student"),
       );
     } finally {
       setLoading(false);
@@ -472,7 +472,7 @@ const [showImport, setShowImport] = useState(false);
 
   async function deleteStudent(id: string) {
     const confirmed = window.confirm(
-      "Are you sure you want to delete this student?",
+      tx("Are you sure you want to delete this student?"),
     );
 
     if (!confirmed) {
@@ -487,7 +487,7 @@ const [showImport, setShowImport] = useState(false);
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error ?? "Failed to delete student");
+        throw new Error(data.error ?? tx("Failed to delete student"));
       }
 
       window.location.reload();
@@ -495,7 +495,7 @@ const [showImport, setShowImport] = useState(false);
       console.error(error);
 
       alert(
-        error instanceof Error ? error.message : "Failed to delete student",
+        error instanceof Error ? error.message : tx("Failed to delete student"),
       );
     }
   }
@@ -542,7 +542,7 @@ const [showImport, setShowImport] = useState(false);
             onClick={() => openCreateForm()}
             className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 sm:w-auto"
           >
-            + Add Student
+            + {tx("Add Student")}
           </button>
 
           <button
@@ -604,7 +604,7 @@ const [showImport, setShowImport] = useState(false);
 
           {classes.map((schoolClass) => (
             <option key={schoolClass.id} value={schoolClass.id}>
-              {schoolClass.name} — Grade {schoolClass.gradeLevel}
+              {schoolClass.name} — {tx("Grade")} {schoolClass.gradeLevel}
             </option>
           ))}
         </select>
@@ -622,11 +622,11 @@ const [showImport, setShowImport] = useState(false);
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50">
                 <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Student
+                  {tx("Student")}
                 </th>
 
                 <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Parent
+                  {tx("Parent")}
                 </th>
 
                 <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -670,7 +670,7 @@ const [showImport, setShowImport] = useState(false);
                           </p>
 
                           <p className="text-xs text-slate-500">
-                            ID: {student.id}
+                            {tx("ID:")} {student.id}
                           </p>
                         </div>
                       </div>
@@ -743,7 +743,7 @@ const [showImport, setShowImport] = useState(false);
                     </p>
 
                     <p className="mt-0.5 text-xs text-slate-500">
-                      ID: <span className="break-all">{student.id}</span>
+                      {tx("ID:")} <span className="break-all">{student.id}</span>
                     </p>
 
                     <div className="mt-3 grid grid-cols-2 gap-3">
@@ -815,13 +815,13 @@ const [showImport, setShowImport] = useState(false);
             <div className="flex shrink-0 items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4 sm:px-6">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">
-                  {editingId ? "Edit Student" : gradeOneAdmission ? "New Grade 1 Admission" : "Add Student"}
+                  {editingId ? tx("Edit Student") : gradeOneAdmission ? tx("New Grade 1 Admission") : tx("Add Student")}
                 </h2>
 
                 <p className="mt-0.5 text-sm text-slate-500">
                   {editingId
-                    ? "Update student information."
-                    : "Add a new student to your school."}
+                    ? tx("Update student information.")
+                    : tx("Add a new student to your school.")}
                 </p>
               </div>
 
@@ -829,6 +829,7 @@ const [showImport, setShowImport] = useState(false);
                 type="button"
                 onClick={resetForm}
                 disabled={loading}
+                aria-label={tx("Close")}
                 className="flex h-9 w-9 items-center justify-center rounded-lg text-xl text-slate-400 transition hover:bg-slate-100 dark:bg-slate-800 hover:text-slate-700"
               >
                 ×
@@ -848,46 +849,46 @@ const [showImport, setShowImport] = useState(false);
 
                   <div className="mt-3 grid gap-4 sm:grid-cols-2">
                     {!editingId && (
-                      <Field label="Admission number" required>
+                      <Field label={tx("Admission number")} required>
                         <input
                           value={admissionNumber}
                           onChange={(e) => setAdmissionNumber(e.target.value)}
-                          placeholder="e.g. ADM-001"
+                          placeholder={tx("e.g. ADM-001")}
                           className={inputClass}
                         />
                       </Field>
                     )}
 
-                    <Field label="First name" required>
+                    <Field label={tx("First name")} required>
                       <input
                         value={firstName}
                         onChange={(e) => setFirstName(e.target.value)}
-                        placeholder="First name"
+                        placeholder={tx("First name")}
                         className={inputClass}
                       />
                     </Field>
 
-                    <Field label="Middle name" required>
+                    <Field label={tx("Middle name")} required>
                       <input
                         value={middleName}
                         onChange={(e) => setMiddleName(e.target.value)}
-                        placeholder="Middle name"
+                        placeholder={tx("Middle name")}
                         className={inputClass}
                       />
                     </Field>
 
-                    <Field label="Last name" required>
+                    <Field label={tx("Last name")} required>
                       <input
                         value={lastName}
                         onChange={(e) => setLastName(e.target.value)}
-                        placeholder="Last name"
+                        placeholder={tx("Last name")}
                         className={inputClass}
                       />
                     </Field>
 
                     {!editingId && (
                       <>
-                        <Field label="Date of birth" required>
+                        <Field label={tx("Date of birth")} required>
                           <input
                             type="date"
                             value={dateOfBirth}
@@ -896,7 +897,7 @@ const [showImport, setShowImport] = useState(false);
                           />
                         </Field>
 
-                        <Field label="Gender" required>
+                        <Field label={tx("Gender")} required>
                           <select
                             value={gender}
                             onChange={(e) => setGender(e.target.value)}
@@ -912,66 +913,66 @@ const [showImport, setShowImport] = useState(false);
                           </select>
                         </Field>
 
-                        <Field label="Nationality" required>
+                        <Field label={tx("Nationality")} required>
                           <input
                             value={nationality}
                             onChange={(e) => setNationality(e.target.value)}
-                            placeholder="Nationality"
+                            placeholder={tx("Nationality")}
                             className={inputClass}
                           />
                         </Field>
 
-                        <Field label="National ID">
+                        <Field label={tx("National ID")}>
                           <input
                             value={nationalId}
                             onChange={(e) => setNationalId(e.target.value)}
-                            placeholder="Optional"
+                            placeholder={tx("Optional")}
                             className={inputClass}
                           />
                         </Field>
 
-                        <Field label="Student phone" required>
+                        <Field label={tx("Student phone")} required>
                           <input
                             value={phone}
                             onChange={(e) => setPhone(e.target.value)}
-                            placeholder="Phone number"
+                            placeholder={tx("Phone number")}
                             className={inputClass}
                           />
                         </Field>
 
-                        <Field label="Email">
+                        <Field label={tx("Email")}>
                           <input
                             type="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            placeholder="Optional"
+                            placeholder={tx("Optional")}
                             className={inputClass}
                           />
                         </Field>
 
-                        <Field label="City" required>
+                        <Field label={tx("City")} required>
                           <input
                             value={city}
                             onChange={(e) => setCity(e.target.value)}
-                            placeholder="City"
+                            placeholder={tx("City")}
                             className={inputClass}
                           />
                         </Field>
 
-                        <Field label="Address" required>
+                        <Field label={tx("Address")} required>
                           <input
                             value={address}
                             onChange={(e) => setAddress(e.target.value)}
-                            placeholder="Address"
+                            placeholder={tx("Address")}
                             className={inputClass}
                           />
                         </Field>
 
-                        <Field label="Photo URL">
+                        <Field label={tx("Photo URL")}>
                           <input
                             value={photo}
                             onChange={(e) => setPhoto(e.target.value)}
-                            placeholder="Optional"
+                            placeholder={tx("Optional")}
                             className={inputClass}
                           />
                         </Field>
@@ -988,7 +989,7 @@ const [showImport, setShowImport] = useState(false);
                   </h3>
 
                   <div className="mt-3">
-                    <Field label="Class" required>
+                    <Field label={tx("Class")} required>
                       <select
                         value={classId}
                         onChange={(e) => setClassId(e.target.value)}
@@ -998,7 +999,7 @@ const [showImport, setShowImport] = useState(false);
 
                         {classes.map((schoolClass) => (
                           <option key={schoolClass.id} value={schoolClass.id}>
-                            {schoolClass.name} — Grade {schoolClass.gradeLevel}
+                            {schoolClass.name} — {tx("Grade")} {schoolClass.gradeLevel}
                           </option>
                         ))}
                       </select>
@@ -1006,7 +1007,7 @@ const [showImport, setShowImport] = useState(false);
                   </div>
                 </div>
 
-                {/* Parent */}
+                {/*                 {tx("Parent")} */}
 
                 {!editingId && (
                   <div>
@@ -1015,20 +1016,20 @@ const [showImport, setShowImport] = useState(false);
                     </h3>
 
                     <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                      <Field label="Parent name" required>
+                      <Field label={tx("Parent name")} required>
                         <input
                           value={parentName}
                           onChange={(e) => setParentName(e.target.value)}
-                          placeholder="Parent name"
+                          placeholder={tx("Parent name")}
                           className={inputClass}
                         />
                       </Field>
 
-                      <Field label="Parent phone" required>
+                      <Field label={tx("Parent phone")} required>
                         <input
                           value={parentPhone}
                           onChange={(e) => setParentPhone(e.target.value)}
-                          placeholder="Parent phone"
+                          placeholder={tx("Parent phone")}
                           className={inputClass}
                         />
                       </Field>
@@ -1039,12 +1040,12 @@ const [showImport, setShowImport] = useState(false);
                 {/* Notes */}
 
                 {!editingId && (
-                  <Field label="Notes">
+                  <Field label={tx("Notes")}>
                     <textarea
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       rows={3}
-                      placeholder="Additional notes..."
+                      placeholder={tx("Additional notes...")}
                       className={inputClass}
                     />
                   </Field>
@@ -1072,11 +1073,11 @@ const [showImport, setShowImport] = useState(false);
               >
                 {loading
                   ? editingId
-                    ? "Updating..."
-                    : "Checking..."
+                    ? tx("Updating...")
+                    : tx("Checking...")
                   : editingId
-                    ? "Update Student"
-                    : "Add Student"}
+                    ? tx("Update Student")
+                    : tx("Add Student")}
               </button>
             </div>
           </div>
@@ -1097,8 +1098,7 @@ const [showImport, setShowImport] = useState(false);
                 </h3>
 
                 <p className="mt-1 text-sm leading-5 text-slate-500">
-                  A parent with this name already exists. Choose whether to link
-                  the student to an existing parent or create a new one.
+                  {tx("A parent with this name already exists. Choose whether to link the student to an existing parent or create a new one.")}
                 </p>
               </div>
 
@@ -1106,6 +1106,7 @@ const [showImport, setShowImport] = useState(false);
                 type="button"
                 onClick={() => setShowParentChoice(false)}
                 disabled={loading}
+                aria-label={tx("Close")}
                 className="ml-4 text-xl text-slate-400 hover:text-slate-700"
               >
                 ×

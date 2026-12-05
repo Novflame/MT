@@ -16,6 +16,8 @@ import {
 import { canViewStudent } from "@/auth/authorization"
 import type { Role } from "@/auth/permissions"
 import { notFound } from "next/navigation"
+import { getLocale } from "@/lib/i18n/server"
+import { localeDirections } from "@/lib/i18n/translations"
 
 type Props = {
     params: Promise<{
@@ -28,6 +30,7 @@ export default async function StudentProfilePage({
 }: Props) {
     const session = await requirePermission("students.read")
     const role = session.user.schoolRole as Role
+    const locale = await getLocale()
 
     const { id } = await params
 
@@ -565,7 +568,7 @@ export default async function StudentProfilePage({
 }
 
     return (
-        <main className="min-h-dvh bg-slate-50 px-4 py-6 text-slate-900 dark:bg-slate-950 dark:text-slate-100 sm:px-8">
+        <main dir={localeDirections[locale]} className="min-h-dvh bg-slate-50 px-4 py-6 text-slate-900 dark:bg-slate-950 dark:text-slate-100 sm:px-8">
             <div className="mx-auto w-full max-w-7xl">
                 <StudentProfile
                     profile={profile}

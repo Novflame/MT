@@ -97,7 +97,7 @@ export default async function StudentsPage() {
                 parentName: canSeeParentContact ? parent?.name ?? "" : "",
                 parentPhone: canSeeParentContact ? parent?.phone ?? "" : "",
                 classId: enrollment?.classId ?? "",
-                className: enrollment?.class.name ?? "Not enrolled",
+                className: enrollment?.class.name ?? labels["Not enrolled"],
               }
             })}
           />
