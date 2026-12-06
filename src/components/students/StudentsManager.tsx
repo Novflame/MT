@@ -35,9 +35,9 @@ export default function StudentsManager({ classes, students, academicYearName }:
   const { locale, direction } = useLanguage();
   const studentLabels = studentsUiTranslations[locale] as unknown as Record<string, string>;
   const tx = (label: string) => studentLabels[label] ?? label;
-  const gradeOneClass = classes.find(
-    (schoolClass) => schoolClass.gradeLevel === 1 && schoolClass.name.trim().toLowerCase() === "ola",
-  );
+ const gradeOneClass = classes.find(
+  (schoolClass) => schoolClass.gradeLevel === 1,
+);
   // =========================
   // Student form
   // =========================
